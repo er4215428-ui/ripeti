@@ -1,0 +1,1465 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="color-scheme" content="light dark">
+<title>Ripeti · 逐句跟读</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230A6B5E'/%3E%3Ccircle cx='16' cy='16' r='7.5' fill='%23fff'/%3E%3Ccircle cx='16' cy='16' r='3.6' fill='%23C22F29'/%3E%3C/svg%3E">
+<style>
+:root{
+  /* 布局：手机单列（视频 → 句子 → 操作 → 句子列表）；宽屏两列，左边练习台，右边句子列表独立滚动 */
+  /* 颜色按声音来分：青绿 = 原声，赭色 = 我的录音，红 = 正在录音 */
+  --bg:#F1F5F4; --surface:#FFFFFF; --sunken:#E2EAE8;
+  --ink:#13201E; --muted:#566664; --line:#CFDAD7;
+  --orig:#0A6B5E; --on-orig:#FFFFFF;
+  --mine:#9A5700; --on-mine:#FFFFFF;
+  --rec:#C22F29; --on-rec:#FFFFFF;
+  --note-bg:#FBF1DF;
+  --focus:#1D5FD0;
+  --ui:system-ui,-apple-system,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  --it:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,"Songti SC",serif;
+  --gl:max(16px,env(safe-area-inset-left,0px));
+  --gr:max(16px,env(safe-area-inset-right,0px));
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#0D1413; --surface:#17211F; --sunken:#070B0A;
+    --ink:#E3ECEA; --muted:#93A5A1; --line:#2A3A37;
+    --orig:#56C5B1; --on-orig:#04201C;
+    --mine:#EDB04E; --on-mine:#241500;
+    --rec:#FF7164; --on-rec:#2A0502;
+    --note-bg:#2B2413;
+    --focus:#8CB6FF;
+  }
+}
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--ui);overflow-x:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:disabled{cursor:default}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+
+/* 顶栏 */
+.bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;min-height:52px;
+  padding:env(safe-area-inset-top,0px) var(--gr) 0 var(--gl);background:var(--surface);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:baseline;gap:8px;text-decoration:none;color:inherit}
+.brand b{font:italic 700 1.375rem/1 var(--it);color:var(--orig);letter-spacing:.01em}
+.brand span{font-size:.8125rem;color:var(--muted)}
+.grow{flex:1}
+.ghost{border:1px solid var(--line);background:transparent;border-radius:8px;min-height:36px;padding:4px 12px;font-size:.875rem;white-space:nowrap}
+.tally{font-size:.8125rem;color:var(--muted);white-space:nowrap}
+
+/* 首页 */
+.home{max-width:44rem;margin:0 auto;padding:28px var(--gr) 48px var(--gl);display:grid;gap:36px}
+.intro h1{font-size:clamp(1.5rem,5.4vw,2.125rem);line-height:1.25;margin:0 0 10px;text-wrap:balance;letter-spacing:-.01em}
+.intro p{margin:0;color:var(--muted);max-width:34em}
+.new{display:grid;gap:8px}
+.new label{font-weight:650;margin-top:10px}
+.new label .opt{font-weight:400;font-size:.8125rem;color:var(--muted);margin-left:6px}
+.new input[type=url],.new textarea,.new select,.sheet input{width:100%;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:11px 12px}
+.new textarea{resize:vertical;min-height:7.5em;font-size:.9375rem;line-height:1.45}
+.new .inline{display:flex;align-items:center;gap:12px;margin-top:10px}
+.new .inline label{margin:0;white-space:nowrap}
+.help{font-size:.9375rem;color:var(--muted)}
+.help summary{cursor:pointer;color:var(--ink);padding:4px 0}
+.help ol{margin:6px 0 8px;padding-left:1.4em}
+.help p{margin:6px 0}
+.primary{border:0;background:var(--orig);color:var(--on-orig);border-radius:10px;min-height:50px;padding:8px 22px;font-weight:650;margin-top:14px;justify-self:start}
+.err{margin:6px 0 0;color:var(--rec)}
+.mine h2,.list h2{font-size:1rem;margin:0 0 6px}
+.lessons{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.lessons li{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
+.lesson{flex:1;min-width:0;display:grid;gap:1px;padding:12px 0;color:inherit;text-decoration:none}
+.lesson .lt{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lesson .ls{font-size:.8125rem;color:var(--muted)}
+.banner{background:var(--note-bg);border-radius:10px;padding:14px 16px;display:grid;gap:10px}
+.banner p{margin:0}
+.banner div{display:flex;flex-wrap:wrap;gap:8px}
+.foot{font-size:.8125rem;color:var(--muted)}
+.foot p{margin:0;max-width:40em}
+
+/* 练习页 */
+.practice{display:grid;grid-template-columns:minmax(0,1fr)}
+.stage{display:grid;gap:14px;min-width:0;padding-bottom:20px}
+.pad{padding-left:var(--gl);padding-right:var(--gr)}
+.player{position:relative;aspect-ratio:16/9;width:100%;max-width:100%;background:#000;overflow:hidden}
+.player iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.player-msg{position:absolute;inset:0;z-index:1;display:grid;place-content:center;justify-items:center;gap:12px;padding:20px;text-align:center;color:#E3ECEA;background:#0D1413}
+.player-msg button{border:1px solid #56C5B1;background:transparent;color:#56C5B1;border-radius:8px;padding:8px 16px}
+.hint{margin:0;padding-top:10px;padding-bottom:10px;background:var(--note-bg);font-size:.9375rem}
+.card{display:grid;gap:10px}
+.meta{display:flex;align-items:center;gap:14px;font-size:.8125rem;color:var(--muted);min-height:28px}
+.meta .peek{margin-left:auto;min-height:28px;padding:2px 10px;font-size:.8125rem}
+.sentence{margin:0;font:400 1.375rem/1.42 var(--it);min-height:2.84em;overflow-wrap:anywhere;text-wrap:pretty}
+.sentence.note{font:400 1rem/1.55 var(--ui);color:var(--muted)}
+.sentence.veiled{filter:blur(8px);user-select:none;-webkit-user-select:none}
+.track{height:4px;background:var(--sunken);border-radius:2px;overflow:hidden}
+.track i{display:block;height:100%;transform-origin:0 50%;transform:scaleX(0);background:var(--orig)}
+.track.t-mine i{background:var(--mine)}
+.track.t-rec i{background:var(--rec)}
+.status{margin:0;font-size:.875rem;color:var(--muted);min-height:1.55em}
+.status.s-mine{color:var(--mine)} .status.s-rec{color:var(--rec)} .status.s-orig{color:var(--orig)}
+
+.transport{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.big{display:grid;justify-items:center;align-content:center;gap:1px;min-height:80px;padding:8px 4px;border:1.5px solid var(--line);
+  border-radius:12px;background:var(--surface);font-weight:650}
+.big svg{width:26px;height:26px;fill:currentColor}
+.big small{font:italic 400 .8125rem/1.2 var(--it);opacity:.78}
+.big:disabled{opacity:.4}
+.big .i-stop,.big.is-on .i-go{display:none}
+.big.is-on .i-stop{display:block}
+.b-orig{background:var(--orig);border-color:var(--orig);color:var(--on-orig)}
+.b-orig.is-on{background:var(--surface);color:var(--orig)}
+.b-rec{border-color:var(--rec);color:var(--rec)}
+.b-rec.is-on{background:var(--rec);color:var(--on-rec);animation:pulse 1.3s ease-in-out infinite}
+.b-cmp.is-on{border-color:var(--ink)}
+@keyframes pulse{50%{box-shadow:0 0 0 7px color-mix(in srgb,var(--rec) 22%,transparent)}}
+.transport2{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.sm{min-height:48px;padding:4px 2px;border:1px solid var(--line);border-radius:10px;background:transparent;font-size:.9375rem}
+.sm:disabled{opacity:.4}
+.sm.is-on{border-color:var(--ink)}
+#mineBtn{color:var(--mine)}
+#doneBtn[aria-pressed=true]{background:var(--orig);border-color:var(--orig);color:var(--on-orig)}
+.explore,.start{display:grid;gap:10px}
+.mark{min-height:96px;border:0;border-radius:14px;background:var(--orig);color:var(--on-orig);font-size:1.25rem;font-weight:700}
+.mark small{display:block;font:italic 400 .875rem/1.3 var(--it);opacity:.8}
+
+.options{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.9375rem;align-items:center}
+.options label{display:inline-flex;align-items:center;gap:6px;min-height:36px}
+.speed{display:inline-flex;align-items:center;gap:8px;border:0;margin:0;padding:0}
+.speed legend{float:left;padding:0;margin-right:8px;color:var(--muted)}
+.speed span{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.speed input{position:absolute;opacity:0;pointer-events:none}
+.speed label{min-width:3.4em;justify-content:center;padding:0 8px;cursor:pointer}
+.speed input:checked+label{background:var(--ink);color:var(--bg)}
+.speed input:focus-visible+label{outline:2px solid var(--focus);outline-offset:-2px}
+.adjust{font-size:.9375rem}
+.adjust summary{cursor:pointer;color:var(--muted);padding:6px 0}
+.adjust .rows{display:grid;gap:10px;padding:8px 0 4px}
+.adjust .r{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.adjust .r>span{min-width:2.6em;color:var(--muted)}
+.adjust select{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 8px;max-width:100%}
+.keys{margin:0;font-size:.8125rem;color:var(--muted)}
+@media (pointer:coarse){.keys{display:none}}
+
+.list{min-width:0;padding:8px var(--gr) 40px var(--gl);border-top:1px solid var(--line)}
+.list h2{padding-top:10px;overflow-wrap:anywhere}
+.list ol{list-style:none;margin:0;padding:0}
+.rowb{display:grid;grid-template-columns:2.2em minmax(0,1fr) auto auto;gap:10px;align-items:baseline;width:100%;min-height:46px;
+  padding:10px 8px;border:0;border-bottom:1px solid var(--line);background:transparent;text-align:left}
+.rowb .n{font-size:.8125rem;color:var(--muted);text-align:right}
+.rowb .tx{font:400 1.0625rem/1.4 var(--it);overflow-wrap:anywhere}
+.rowb .tx.no-tx{font:400 .9375rem/1.4 var(--ui);color:var(--muted)}
+.rowb .tm{font-size:.8125rem;color:var(--muted)}
+.rowb .fl{display:inline-flex;align-items:center;gap:6px}
+li.is-cur .rowb{background:var(--surface)}
+li.is-cur .n{color:var(--orig);font-weight:700}
+li.has-take .fl::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--mine)}
+li.is-done .fl::after{content:"✓";font-weight:700;color:var(--orig)}
+body.hide-text .rowb .tx[lang]{filter:blur(6px)}
+
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:20;
+  max-width:min(92vw,30rem);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:.9375rem}
+.sheet{position:fixed;inset:0;z-index:15;display:grid;place-items:center;padding:16px;background:rgba(5,12,11,.55)}
+.sheet-in{width:min(100%,32rem);background:var(--surface);border-radius:14px;padding:20px;display:grid;gap:12px}
+.sheet-in h2{margin:0;font-size:1.125rem}
+.sheet-in p{margin:0}
+.sheet-in .btns{display:flex;flex-wrap:wrap;gap:8px}
+.sheet-in .primary{margin:0;min-height:44px}
+.sheet-in .ghost{min-height:44px}
+
+@media (min-width:960px){
+  .practice{grid-template-columns:minmax(0,1.3fr) minmax(320px,1fr);gap:32px;max-width:1320px;margin:0 auto;padding:22px 24px 32px;align-items:start}
+  .pad{padding-left:0;padding-right:0}
+  .player{border-radius:10px;max-width:calc(46vh * 16 / 9);margin:0 auto}
+  .hint{padding:10px 14px;border-radius:8px}
+  .sentence{font-size:1.625rem}
+  .list{position:sticky;top:74px;max-height:calc(100vh - 96px);overflow:auto;padding:0 4px 0 0;border-top:0}
+  .list h2{position:sticky;top:0;background:var(--bg);padding:0 0 8px;z-index:1}
+}
+@media (prefers-reduced-motion:reduce){.b-rec.is-on{animation:none}}
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <button type="button" id="backBtn" class="ghost" hidden>‹ 练习列表</button>
+  <a class="brand" id="brand" href="#"><b lang="it">Ripeti</b><span>逐句跟读</span></a>
+  <span class="grow"></span>
+  <span id="tally" class="tally num" hidden></span>
+  <button type="button" id="shareBtn" class="ghost" hidden>发到另一台设备</button>
+</header>
+
+<main id="home" class="home">
+  <section class="intro">
+    <h1>一句一句听，跟着说，录下来自己听。</h1>
+    <p>贴一个 YouTube 视频进来。每句放完会停下，你复述并录音，然后把原声和你的声音挨着放一遍，对不对自己听得出来。</p>
+  </section>
+
+  <div id="importBanner" class="banner" hidden>
+    <p id="importText"></p>
+    <div>
+      <button type="button" id="importYes" class="ghost">用链接里的替换</button>
+      <button type="button" id="importNo" class="ghost">保留这台设备上的</button>
+    </div>
+  </div>
+
+  <form id="newForm" class="new" novalidate>
+    <label for="url" style="margin-top:0">YouTube 链接</label>
+    <input id="url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://www.youtube.com/watch?v=…">
+    <label for="tx">字幕文本<span class="opt">可以不填</span></label>
+    <textarea id="tx" rows="6" spellcheck="false" autocapitalize="off" placeholder="0:00&#10;Ciao a tutti e benvenuti!&#10;0:03&#10;Come state?"></textarea>
+    <details class="help">
+      <summary>字幕文本从哪来？不填会怎样？</summary>
+      <p><b>有字幕文本</b>，页面会按字幕自动一句一句停，还能看到文字：</p>
+      <ol>
+        <li>在电脑上打开那个视频，展开视频下方的简介，点“显示转写文稿”（英文界面叫 Show transcript，意大利语界面叫 Mostra trascrizione）。</li>
+        <li>在右侧文稿里从第一行拖选到最后一行，复制，粘贴到上面的框里。</li>
+      </ol>
+      <p>直接粘贴 .srt 或 .vtt 字幕文件的内容也可以，而且切得更准。YouTube 文稿里的时间只精确到秒，所以每句前后可能多带出半个词，练习时可以微调。</p>
+      <p><b>不填</b>也能练：视频会一直放，一句话说完时你点一下“这句说完了”，页面就在那里停下并记住这个位置。手机上这样最方便。</p>
+      <p>在电脑上建好的练习，可以用“发到另一台设备”把句子带到手机上。</p>
+    </details>
+    <div class="inline">
+      <label for="mode">断句</label>
+      <select id="mode">
+        <option value="auto">自动（有标点就合并成整句）</option>
+        <option value="1">每行字幕算一句</option>
+        <option value="2">每 2 行字幕算一句</option>
+        <option value="3">每 3 行字幕算一句</option>
+      </select>
+    </div>
+    <p id="formErr" class="err" role="alert" hidden></p>
+    <button type="submit" class="primary" id="startBtn">开始练习</button>
+  </form>
+
+  <section class="mine">
+    <h2>我的练习</h2>
+    <p id="noLessons" class="muted">还没有练习。在上面贴一个视频链接就能开始。</p>
+    <ul id="lessonList" class="lessons"></ul>
+  </section>
+
+  <footer class="foot">
+    <p>录音只留在这台设备当前打开的页面里，不会上传，关掉或刷新页面就没了。句子和过关记录保存在这个浏览器里。</p>
+  </footer>
+</main>
+
+<main id="practice" class="practice" hidden>
+  <div class="stage">
+    <div class="player" id="playerBox"><div id="playerMsg" class="player-msg"></div></div>
+    <p id="hint" class="hint pad" role="status" hidden></p>
+
+    <section class="card pad">
+      <div class="meta">
+        <span id="segNo" class="num"></span>
+        <span id="segTime" class="num"></span>
+        <button type="button" id="peekBtn" class="ghost peek" hidden>看一眼</button>
+      </div>
+      <p id="segText" class="sentence"></p>
+      <div class="track" id="track"><i id="fill"></i></div>
+      <p id="status" class="status num" role="status"></p>
+    </section>
+
+    <div class="transport pad" id="transport">
+      <button type="button" id="listenBtn" class="big b-orig">
+        <svg class="i-go" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6a.8.8 0 0 0 1.2.7l11-6.8a.8.8 0 0 0 0-1.4l-11-6.8a.8.8 0 0 0-1.2.7z"/></svg>
+        <svg class="i-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.6"/></svg>
+        <span class="lbl">听原声</span><small lang="it">Ascolta</small>
+      </button>
+      <button type="button" id="recBtn" class="big b-rec">
+        <svg class="i-go" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/></svg>
+        <svg class="i-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.6"/></svg>
+        <span class="lbl">录音</span><small lang="it">Registra</small>
+      </button>
+      <button type="button" id="cmpBtn" class="big b-cmp">
+        <svg class="i-go" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5v9l6.5-4.5zM13.5 7.5v9L20 12z"/></svg>
+        <svg class="i-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.6"/></svg>
+        <span class="lbl">对比</span><small lang="it">Confronta</small>
+      </button>
+    </div>
+    <div class="transport2 pad" id="transport2">
+      <button type="button" id="prevBtn" class="sm">‹ 上一句</button>
+      <button type="button" id="mineBtn" class="sm">听我的</button>
+      <button type="button" id="doneBtn" class="sm" aria-pressed="false">过关</button>
+      <button type="button" id="nextBtn" class="sm">下一句 ›</button>
+    </div>
+
+    <div class="explore pad" id="exploreBox" hidden>
+      <button type="button" id="markBtn" class="mark">这句说完了，停<small lang="it">Fine della frase</small></button>
+      <button type="button" id="cancelBtn" class="ghost">先不听了</button>
+    </div>
+    <div class="start pad" id="startBox" hidden>
+      <button type="button" id="beginBtn" class="mark">开始听<small lang="it">Cominciamo</small></button>
+    </div>
+
+    <div class="options pad">
+      <fieldset class="speed">
+        <legend>语速</legend>
+        <span>
+          <input type="radio" name="rate" id="rate50" value="0.5"><label for="rate50">0.5×</label>
+          <input type="radio" name="rate" id="rate75" value="0.75"><label for="rate75">0.75×</label>
+          <input type="radio" name="rate" id="rate100" value="1"><label for="rate100">1×</label>
+        </span>
+      </fieldset>
+      <label><input type="checkbox" id="optCompare"> 录完自动对比</label>
+      <label><input type="checkbox" id="optRec"> 听完自动开始录音</label>
+      <label><input type="checkbox" id="optNext"> 对比完自动下一句</label>
+      <label><input type="checkbox" id="optHide"> 先不看文字</label>
+    </div>
+
+    <details class="adjust pad" id="adjust">
+      <summary>这句切得不准？在这里调</summary>
+      <div class="rows">
+        <div class="r"><span>开头</span>
+          <button type="button" class="ghost" data-nudge="s" data-d="-0.3">早 0.3 秒</button>
+          <button type="button" class="ghost" data-nudge="s" data-d="0.3">晚 0.3 秒</button>
+        </div>
+        <div class="r"><span>结尾</span>
+          <button type="button" class="ghost" data-nudge="e" data-d="-0.3">早 0.3 秒</button>
+          <button type="button" class="ghost" data-nudge="e" data-d="0.3">晚 0.3 秒</button>
+        </div>
+        <div class="r">
+          <button type="button" class="ghost" id="mergeBtn">和下一句合成一句</button>
+          <button type="button" class="ghost" id="delBtn">删掉这句</button>
+        </div>
+        <div class="r" id="resegRow" hidden>
+          <label for="reseg" class="muted">整个视频重新断句</label>
+          <select id="reseg">
+            <option value="auto">自动（有标点就合并成整句）</option>
+            <option value="1">每行字幕算一句</option>
+            <option value="2">每 2 行字幕算一句</option>
+            <option value="3">每 3 行字幕算一句</option>
+          </select>
+        </div>
+        <div class="r" id="resegConfirm" hidden>
+          <span style="min-width:0">重新断句会清掉过关记录和你调过的位置。</span>
+          <button type="button" class="ghost" id="resegYes">确定重新断句</button>
+          <button type="button" class="ghost" id="resegNo">不改了</button>
+        </div>
+      </div>
+    </details>
+    <p class="keys pad">键盘：空格 听原声 · R 录音 · C 对比 · M 听我的 · ← → 换句 · D 过关</p>
+  </div>
+
+  <aside class="list">
+    <h2 id="lessonTitle"></h2>
+    <ol id="segList"></ol>
+  </aside>
+</main>
+
+<div id="sharePanel" class="sheet" hidden>
+  <div class="sheet-in" role="dialog" aria-modal="true" aria-labelledby="shareH">
+    <h2 id="shareH">把这个练习发到另一台设备</h2>
+    <p>在另一台设备的浏览器里打开这个链接，句子和过关记录会一起带过去。录音不会带过去。</p>
+    <input id="shareUrl" readonly aria-label="练习链接">
+    <p id="shareNote" class="muted" hidden></p>
+    <div class="btns">
+      <button type="button" id="shareCopy" class="primary">复制链接</button>
+      <button type="button" id="shareSys" class="ghost" hidden>用系统分享</button>
+      <button type="button" id="shareClose" class="ghost">关闭</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" hidden></div>
+<audio id="audio" preload="auto" playsinline></audio>
+
+<script>
+(() => {
+'use strict';
+
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const r2 = x => Math.round(x * 100) / 100;
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+const clock = t => {
+  t = Math.max(0, Math.floor(t));
+  const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60;
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0');
+};
+
+/* ---------- 保存 ---------- */
+const KEY = 'ripeti.v1';
+const DEFAULTS = { rate: 1, autoCompare: true, autoRec: false, autoNext: false, hideText: false };
+let db = { lessons: {}, settings: {} };
+let storageOk = true, saveTimer = 0;
+function loadDb() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) { const d = JSON.parse(raw); if (d && typeof d === 'object') db = d; }
+  } catch (e) { storageOk = false; }
+  if (!db.lessons || typeof db.lessons !== 'object') db.lessons = {};
+  db.settings = Object.assign({}, DEFAULTS, db.settings);
+}
+function flushDb() {
+  clearTimeout(saveTimer); saveTimer = 0;
+  try { localStorage.setItem(KEY, JSON.stringify(db)); }
+  catch (e) { if (storageOk) { storageOk = false; toast('这个浏览器现在存不了进度（可能开着无痕模式）。'); } }
+}
+function saveDb() { if (!saveTimer) saveTimer = setTimeout(flushDb, 250); }
+
+/* ---------- 读链接和字幕 ---------- */
+function parseLink(input) {
+  let s = String(input).trim();
+  const found = s.match(/https?:\/\/\S+/);
+  if (found) s = found[0];
+  if (/^[\w-]{11}$/.test(s)) return { id: s, at: 0 };
+  let u;
+  try { u = new URL(/^https?:\/\//i.test(s) ? s : 'https://' + s); } catch (e) { return null; }
+  const host = u.hostname.replace(/^(www\.|m\.|music\.)/, '');
+  let id = null;
+  if (host === 'youtu.be') id = u.pathname.slice(1).split('/')[0];
+  else if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+    if (u.pathname === '/watch') id = u.searchParams.get('v');
+    else { const m = u.pathname.match(/^\/(?:embed|shorts|live|v)\/([\w-]{11})/); if (m) id = m[1]; }
+  }
+  if (!id || !/^[\w-]{11}$/.test(id)) return null;
+  let at = 0;
+  const t = u.searchParams.get('t') || u.searchParams.get('start');
+  if (t) {
+    if (/^\d+$/.test(t)) at = Number(t);
+    else { const m = t.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/); if (m) at = (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0); }
+  }
+  return { id, at };
+}
+
+const TS = '(?:\\d{1,2}:)?\\d{1,2}:\\d{2}(?:[.,]\\d{1,3})?';
+const RE_ARROW = new RegExp('(' + TS + ')\\s*-->\\s*(' + TS + ')');
+const RE_LINE = new RegExp('^\\s*[\\[(]?(' + TS + ')[\\])]?\\s*[-–—|:]?\\s*(.*)$');
+const SENT_END = /[.!?…。！？]["'»”’)\]]*$/;
+const NOISE = /^\s*(?:\[[^\]]*\]|\([^)]*\)|（[^）]*）|[♪♫\s]+)\s*$/;
+
+function parseClock(s) { let t = 0; for (const p of s.replace(',', '.').split(':')) t = t * 60 + parseFloat(p); return t; }
+function cleanText(t) {
+  return t.replace(/<[^>]+>/g, '').replace(/\{\\[^}]*\}/g, '')
+    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .replace(/^\s*(?:>>+|-\s)\s*/, '').replace(/\s+/g, ' ').trim();
+}
+
+/* 认三种写法：SRT / VTT（带 -->）、YouTube 文稿面板（一行时间一行字）、“0:12 文字”同一行 */
+function parseTranscript(src) {
+  const text = String(src).replace(/^﻿/, '').replace(/\r\n?/g, '\n');
+  const lines = text.split('\n');
+  let out = [], hasEnds = false;
+  if (RE_ARROW.test(text)) {
+    hasEnds = true;
+    const raw = []; let c = null;
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i], m = line.match(RE_ARROW);
+      if (m) { c = { start: parseClock(m[1]), end: parseClock(m[2]), parts: [] }; raw.push(c); continue; }
+      if (!c) continue;
+      if (line === '') { c = null; continue; }
+      const t = line.trim();
+      if (!t) continue;
+      if (/^\d+$/.test(t) && lines[i + 1] !== undefined && RE_ARROW.test(lines[i + 1])) { c = null; continue; }
+      c.parts.push(t);
+    }
+    let prevLast = null;   // 自动字幕的 VTT 每条都会重复上一行，这里去掉重复
+    for (const q of raw) {
+      if (!(q.end - q.start >= 0.05)) continue;
+      const parts = q.parts.map(cleanText).filter(Boolean);
+      while (parts.length && parts[0] === prevLast) parts.shift();
+      if (!parts.length) continue;
+      prevLast = parts[parts.length - 1];
+      out.push({ start: q.start, end: q.end, text: parts.join(' ') });
+    }
+  } else {
+    let c = null; const raw = [];
+    for (const line of lines) {
+      const m = line.match(RE_LINE);
+      if (m) { c = { start: parseClock(m[1]), parts: m[2].trim() ? [m[2]] : [] }; raw.push(c); }
+      else if (c && line.trim()) c.parts.push(line);
+    }
+    out = raw.map(q => ({ start: q.start, end: null, text: cleanText(q.parts.join(' ')) }));
+  }
+  // [Musica] 这类只有音效的行不算句子，但留着它的时间，用来给前一句收尾
+  out = out.filter(q => isFinite(q.start))
+    .map(q => (NOISE.test(q.text) ? { start: q.start, end: q.end, text: '' } : q))
+    .sort((a, b) => a.start - b.start);
+  if (!out.some(q => q.text)) return null;
+  return { cues: out, coarse: !hasEnds && out.every(q => Number.isInteger(q.start)) };
+}
+
+function buildSegs(cues, coarse, mode) {
+  const real = cues.filter(c => c.text);
+  const bySentence = mode === 'auto' && real.filter(c => SENT_END.test(c.text)).length >= real.length * 0.2;
+  const n = mode === '2' ? 2 : mode === '3' ? 3 : 1;
+  const groups = [];
+  let a = -1;                                   // 当前这一句从第几行字幕开始，-1 表示还没开始
+  const close = b => { if (a >= 0 && b >= a) groups.push([a, b]); a = -1; };
+  for (let i = 0; i < cues.length; i++) {
+    const c = cues[i];
+    if (!c.text) { close(i - 1); continue; }
+    if (a < 0) a = i;
+    else if (bySentence ? c.start - cues[a].start > 12 : i - a >= n) { close(i - 1); a = i; }
+    if (bySentence && SENT_END.test(c.text)) close(i);
+  }
+  close(cues.length - 1);
+  return groups.map(([a, b]) => {
+    const first = cues[a], last = cues[b], next = cues[b + 1];
+    let s, e;
+    if (coarse) {
+      // 文稿面板的时间只到整秒（向下取整），结尾多留 0.7 秒，免得切掉最后一个词
+      s = first.start;
+      e = next ? next.start + 0.7 : last.start + 6;
+    } else {
+      s = Math.max(0, first.start - 0.05);
+      if (last.end != null) e = next ? Math.min(last.end + 0.15, Math.max(next.start, last.start + 0.4)) : last.end + 0.15;
+      else e = next ? next.start : last.start + 6;
+    }
+    if (e - s < 0.4) e = s + 0.4;
+    return { s: r2(s), e: r2(e), t: cues.slice(a, b + 1).map(c => c.text).join(' ') };
+  });
+}
+
+function makeLesson(id, parsed, mode, at) {
+  const l = { id, title: '', created: Date.now(), updated: Date.now(), manual: !parsed, segs: [], nextId: 1, pos: 0 };
+  if (at) l.startAt = at;
+  if (parsed) { l.raw = parsed.cues.map(c => [c.start, c.end, c.text]); l.coarse = parsed.coarse; applySegs(l, mode); }
+  return l;
+}
+function applySegs(l, mode) {
+  const cues = l.raw.map(c => ({ start: c[0], end: c[1], text: c[2] }));
+  l.mode = mode;
+  l.segs = buildSegs(cues, l.coarse, mode).map(g => ({ id: l.nextId++, s: g.s, e: g.e, t: g.t }));
+  l.pos = 0;
+}
+
+/* ---------- 把练习压进链接，带到另一台设备 ---------- */
+const b64 = {
+  enc(bytes) {
+    let s = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  },
+  dec(str) {
+    const s = atob(str.replace(/-/g, '+').replace(/_/g, '/'));
+    const out = new Uint8Array(s.length);
+    for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+    return out;
+  }
+};
+async function through(bytes, stream) {
+  return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+}
+async function packLesson(l) {
+  const data = { i: l.id, n: l.title || '', m: l.manual ? 1 : 0, s: l.segs.map(g => [Math.round(g.s * 100), Math.round((g.e - g.s) * 100), g.t || '', g.d ? 1 : 0]) };
+  const bytes = new TextEncoder().encode(JSON.stringify(data));
+  if (window.CompressionStream) {
+    try { return 'L1' + b64.enc(await through(bytes, new CompressionStream('deflate-raw'))); } catch (e) {}
+  }
+  return 'L0' + b64.enc(bytes);
+}
+async function unpackLesson(code) {
+  let bytes = b64.dec(code.slice(2));
+  if (code[1] === '1') bytes = await through(bytes, new DecompressionStream('deflate-raw'));
+  const d = JSON.parse(new TextDecoder().decode(bytes));
+  if (!d || !/^[\w-]{11}$/.test(d.i) || !Array.isArray(d.s)) throw new Error('bad');
+  const l = { id: d.i, title: String(d.n || '').slice(0, 300), created: Date.now(), updated: Date.now(), manual: !!d.m, segs: [], nextId: 1, pos: 0 };
+  for (const g of d.s) {
+    const s = Number(g[0]) / 100, len = Number(g[1]) / 100;
+    if (!isFinite(s) || !isFinite(len) || s < 0 || len <= 0) continue;
+    const seg = { id: l.nextId++, s: r2(s), e: r2(s + len), t: String(g[2] || '').slice(0, 2000) };
+    if (g[3]) seg.d = true;
+    l.segs.push(seg);
+  }
+  return l;
+}
+
+/* ---------- 状态 ---------- */
+let lesson = null, cur = 0;
+let state = 'idle';            // idle | listen | mine | prep | rec | explore | free
+let cmpMode = false, opId = 0, watch = 0;
+let player = null, ready = false, duration = 0, lastT = 0, lastStamp = 0;
+let exploreStart = 0, revealed = false, recCtx = null, pendingImport = null;
+const audio = $('audio');
+const takes = new Map();       // 这次打开页面期间的录音，按“视频:句子”存
+const TAP_HINT = '点一下视频画面里的播放键。之后页面就能自己一句一句地放了，每次打开只需要点一次。';
+
+const curSeg = () => (lesson && lesson.segs[cur]) || null;
+const takeKey = (lid, sid) => lid + ':' + sid;
+const getTake = seg => (seg && lesson ? takes.get(takeKey(lesson.id, seg.id)) : null) || null;
+function setTake(lid, sid, blob, dur) {
+  dropTake(lid, sid);
+  takes.set(takeKey(lid, sid), { url: URL.createObjectURL(blob), dur });
+}
+function dropTake(lid, sid) {
+  const k = takeKey(lid, sid), old = takes.get(k);
+  if (old) { URL.revokeObjectURL(old.url); takes.delete(k); }
+}
+function dropLessonTakes(lid) {
+  for (const k of Array.from(takes.keys())) if (k.startsWith(lid + ':')) dropTake(lid, k.slice(lid.length + 1));
+}
+function touch() { if (lesson) { lesson.updated = Date.now(); saveDb(); } }
+
+/* ---------- 提示 ---------- */
+let toastTimer = 0, hintKind = null;
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 3600);
+}
+function hint(kind, msg) { hintKind = kind; const h = $('hint'); h.textContent = msg; h.hidden = false; }
+function hintClear(kind) { if (!kind || hintKind === kind) { hintKind = null; $('hint').hidden = true; } }
+function setTrack(frac, kind) {
+  $('track').className = 'track t-' + kind;
+  $('fill').style.transform = 'scaleX(' + clamp(frac || 0, 0, 1) + ')';
+}
+
+/* ---------- YouTube 播放器 ---------- */
+let ytPromise = null;
+function loadYT() {
+  if (window.YT && window.YT.Player) return Promise.resolve();
+  if (ytPromise) return ytPromise;
+  ytPromise = new Promise((resolve, reject) => {
+    const prev = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => { try { if (prev) prev(); } catch (e) {} resolve(); };
+    const s = document.createElement('script');
+    s.src = 'https://www.youtube.com/iframe_api';
+    s.async = true;
+    s.onerror = () => reject(new Error('load'));
+    document.head.appendChild(s);
+    setTimeout(() => reject(new Error('timeout')), 20000);
+  });
+  ytPromise.catch(() => { ytPromise = null; });
+  return ytPromise;
+}
+function playerMsg(text, retry) {
+  const m = $('playerMsg');
+  m.textContent = '';
+  if (text == null) { m.hidden = true; return; }
+  m.hidden = false;
+  m.appendChild(el('span', '', text));
+  if (retry) { const b = el('button', '', '再试一次'); b.type = 'button'; b.onclick = retry; m.appendChild(b); }
+}
+function destroyPlayer() {
+  try { if (player && player.destroy) player.destroy(); } catch (e) {}
+  player = null; ready = false; duration = 0;
+  $('playerBox').querySelectorAll('iframe, #yt').forEach(n => n.remove());
+}
+function mountPlayer() {
+  destroyPlayer();
+  const d = document.createElement('div'); d.id = 'yt'; $('playerBox').appendChild(d);
+  const mine = lesson, seg = curSeg();
+  const vars = { playsinline: 1, rel: 0, cc_lang_pref: 'it' };
+  if (/^https?:$/.test(location.protocol)) vars.origin = location.origin;
+  const start = Math.floor(seg ? seg.s : (lesson.startAt || 0));
+  if (start > 0) vars.start = start;
+  player = new YT.Player('yt', {
+    videoId: lesson.id, width: '100%', height: '100%', playerVars: vars,
+    events: {
+      onReady: () => {
+        if (lesson !== mine) return;
+        ready = true; playerMsg(null);
+        try { duration = player.getDuration() || 0; } catch (e) {}
+        grabTitle(); render();
+      },
+      onStateChange: e => {
+        if (lesson !== mine) return;
+        if (e.data === 1) {
+          grabTitle();
+          if (!duration) { try { duration = player.getDuration() || 0; } catch (err) {} }
+          // 录音、放录音的时候视频不许出声；刚被打断的播放迟到了也按停
+          if (!videoActive() && (state !== 'idle' || performance.now() < suppressUntil)) { try { player.pauseVideo(); } catch (err) {} return; }
+          if (state === 'idle') setTimeout(maybeFreePlay, 450);
+        }
+      },
+      onError: e => { if (lesson === mine) playerError(e.data); }
+    }
+  });
+}
+function playerError(code) {
+  let msg = '这个视频播不出来（错误 ' + code + '）。';
+  if (code === 101 || code === 150) msg = '这个视频的作者不允许在 YouTube 以外的网页里播放，换一个视频试试。';
+  else if (code === 100) msg = '找不到这个视频，可能被删了或者设成了私有。';
+  else if (code === 2) msg = '这个视频链接不对。';
+  else if (code === 153) msg = 'YouTube 拒绝在这个地址播放。请通过 http 或 https 网址打开本页面，不要直接双击文件。';
+  hint('player', msg);
+  interrupt(); render();
+}
+function grabTitle() {
+  try {
+    const d = player.getVideoData && player.getVideoData();
+    if (d && d.title && lesson && !lesson.title) { lesson.title = d.title; saveDb(); $('lessonTitle').textContent = d.title; }
+  } catch (e) {}
+}
+function pState() { try { return player.getPlayerState(); } catch (e) { return -1; } }
+function pTime() {
+  let t = 0;
+  try { t = player.getCurrentTime() || 0; } catch (e) {}
+  const now = performance.now();
+  if (t !== lastT) { lastT = t; lastStamp = now; }
+  // 播放器报时间不够密，中间用本机时钟补上
+  if (pState() === 1) return t + Math.min(0.5, (now - lastStamp) / 1000) * (db.settings.rate || 1);
+  return t;
+}
+
+/* ---------- 打断当前动作 ---------- */
+let cancelWait = null;   // 正在等的那段播放；被打断时靠它收尾，不留下悬着的等待
+let pendingPlay = false; // 已经让视频开始放，但它还没真正放起来
+let suppressUntil = 0;   // 这个时刻之前，视频要是自己放起来（迟到的播放指令）就立刻按停
+const videoActive = () => state === 'listen' || state === 'explore' || state === 'free';
+function interrupt() {
+  opId++;
+  clearInterval(watch); watch = 0;
+  if (cancelWait) { const f = cancelWait; cancelWait = null; f(); }
+  cmpMode = false;
+  const wasActive = videoActive();
+  if (pendingPlay) { pendingPlay = false; suppressUntil = performance.now() + 2500; }
+  try { if (ready) { const st = player.getPlayerState(); if (wasActive || st === 1 || st === 3) player.pauseVideo(); } } catch (e) {}
+  try { audio.pause(); } catch (e) {}
+  hintClear('tap');
+  state = 'idle';
+  if (recCtx) return finalizeRecording().then(markRows);   // 正在录就先存下来
+  return null;
+}
+function stopAll() { const p = interrupt(); render(); if (p) p.then(render); }
+
+/* 播放 s 到 e 这一段，到点自动停。放完返回 true，被打断返回 false */
+function playRange(s, e, op, kind) {
+  return new Promise(resolve => {
+    if (!ready) { resolve(false); return; }
+    if (duration > 0) e = Math.min(e, duration - 0.05);
+    if (e - s < 0.2) e = s + 0.2;
+    let cmdAt = 0, confirmed = false, hinted = false, iv = 0;
+    const done = ok => { clearInterval(iv); if (cancelWait === cancel) cancelWait = null; resolve(ok); };
+    const cancel = () => done(false);
+    cancelWait = cancel;
+    const seek = () => {
+      cmdAt = performance.now(); pendingPlay = true;
+      try { player.setPlaybackRate(db.settings.rate); player.seekTo(s, true); player.playVideo(); } catch (err) {}
+    };
+    seek();
+    setTrack(0, kind);
+    iv = watch = setInterval(() => {
+      if (op !== opId) { done(false); return; }
+      const st = pState(), t = pTime(), since = performance.now() - cmdAt;
+      if (!confirmed) {
+        if (st === 1 && Math.abs(t - s) < 0.75 && since > 120) { confirmed = true; pendingPlay = false; }
+        else if (st === 1 && since > 900) seek();                       // 在放，但位置不对：再跳一次
+        else if (st !== 1 && st !== 3 && since > 2500 && !hinted) { hinted = true; hint('tap', TAP_HINT); }
+        return;
+      }
+      if (hinted) { hinted = false; hintClear('tap'); }
+      setTrack((t - s) / (e - s), kind);
+      if (t >= e - 0.02 || st === 0) {
+        try { if (st !== 0) player.pauseVideo(); } catch (err) {}
+        setTrack(1, kind); done(true); return;
+      }
+      if (st === 2 && since > 600) done(false);                          // 用户自己在视频上点了暂停
+    }, 30);
+  });
+}
+
+function playTake(take, op) {
+  return new Promise(resolve => {
+    let done = false, iv = 0;
+    const t0 = performance.now();
+    const finish = ok => {
+      if (done) return; done = true;
+      clearInterval(iv); audio.removeEventListener('ended', onEnd); audio.removeEventListener('error', onErr);
+      if (cancelWait === cancel) cancelWait = null;
+      resolve(ok);
+    };
+    const cancel = () => { try { audio.pause(); } catch (e) {} finish(false); };
+    cancelWait = cancel;
+    const onEnd = () => { setTrack(1, 'mine'); finish(true); }, onErr = () => finish(false);
+    audio.addEventListener('ended', onEnd); audio.addEventListener('error', onErr);
+    iv = watch = setInterval(() => {
+      if (op !== opId) { cancel(); return; }
+      const dt = (performance.now() - t0) / 1000;
+      setTrack(dt / take.dur, 'mine');
+      if (dt > take.dur + 3) finish(true);
+    }, 50);
+    audio.src = take.url;
+    setTrack(0, 'mine');
+    const p = audio.play();
+    if (p && p.catch) p.catch(() => { if (op === opId) toast('浏览器拦住了自动播放，再点一次“听我的”。'); finish(false); });
+  });
+}
+
+/* ---------- 四个主要动作 ---------- */
+async function listen(opts) {
+  opts = opts || {};
+  const seg = curSeg();
+  if (!seg) { if (lesson && lesson.manual) explore(); return; }
+  if (!ready) { toast('视频还没准备好，稍等一下。'); return; }
+  const p = interrupt(); if (p) await p;
+  const op = ++opId; state = 'listen'; render();
+  const ok = await playRange(opts.from != null ? opts.from : seg.s, seg.e, op, 'orig');
+  if (op !== opId) return;
+  state = 'idle'; render();
+  if (ok && db.settings.autoRec && !opts.quiet) startRec();
+}
+
+async function hearMine() {
+  const seg = curSeg(), take = getTake(seg);
+  if (!take) { toast('这句还没有录音。'); return; }
+  const p = interrupt(); if (p) await p;
+  const op = ++opId; state = 'mine'; render();
+  await playTake(take, op);
+  if (op !== opId) return;
+  state = 'idle'; render();
+}
+
+async function compare() {
+  const seg = curSeg();
+  if (!seg) return;
+  const p = interrupt(); if (p) await p;
+  const take = getTake(seg);
+  if (!take) { render(); toast('这句还没有录音，先录一遍。'); return; }
+  if (!ready) { toast('视频还没准备好，稍等一下。'); return; }
+  const op = ++opId; state = 'listen'; cmpMode = true; render();
+  const ok = await playRange(seg.s, seg.e, op, 'orig');
+  if (op !== opId) return;
+  if (ok) {
+    await sleep(280);
+    if (op !== opId) return;
+    state = 'mine'; render();
+    await playTake(take, op);
+    if (op !== opId) return;
+  }
+  state = 'idle'; cmpMode = false; render();
+  if (ok && db.settings.autoNext) {
+    await sleep(700);
+    if (op === opId && (cur + 1 < lesson.segs.length || lesson.manual)) next();
+  }
+}
+
+/* ---------- 录音 ---------- */
+function setSession(type) { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (e) {} }
+function pickMime() {
+  if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return '';
+  const ua = navigator.userAgent;
+  const webkit = /AppleWebKit/.test(ua) && !/Chrome|Chromium|Edg\//.test(ua);   // Safari 和所有 iOS 浏览器
+  const order = webkit ? ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'] : ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+  return order.find(t => MediaRecorder.isTypeSupported(t)) || '';
+}
+function micProblem(err) {
+  const n = err && err.name;
+  if (n === 'NotAllowedError' || n === 'SecurityError') return '浏览器没拿到麦克风权限。在地址栏旁边的网站设置里把麦克风改成“允许”，再点一次“录音”。';
+  if (n === 'NotFoundError' || n === 'OverconstrainedError') return '没找到麦克风。检查一下这台设备有没有麦克风，或者耳机有没有接好。';
+  if (n === 'NotReadableError' || n === 'AbortError') return '麦克风被别的程序占着。关掉正在用麦克风的程序再试。';
+  return '录音没能开始（' + (n || '未知原因') + '）。';
+}
+async function startRec() {
+  const seg = curSeg();
+  if (!seg) return;
+  const p = interrupt(); if (p) await p;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
+    hint('mic', window.isSecureContext === false
+      ? '这个网址不是 https，浏览器不让网页录音。请用 https 开头的网址打开。'
+      : '这个浏览器不支持网页录音。请用 Safari、Chrome 或 Edge 直接打开本页面（不要在聊天软件里打开）。');
+    render(); return;
+  }
+  const op = ++opId; state = 'prep'; render();
+  let stream;
+  try {
+    setSession('play-and-record');
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true } });
+  } catch (err) {
+    setSession('playback');
+    if (op === opId) { state = 'idle'; render(); hint('mic', micProblem(err)); }
+    return;
+  }
+  const release = () => { stream.getTracks().forEach(t => t.stop()); setSession('playback'); };
+  if (op !== opId) { release(); return; }
+  let rec;
+  try { const mime = pickMime(); rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined); }
+  catch (err) { release(); state = 'idle'; render(); hint('mic', micProblem(err)); return; }
+  hintClear('mic');
+  const ctx = { rec, stream, chunks: [], segId: seg.id, lessonId: lesson.id, t0: performance.now(), level: 0 };
+  ctx.done = new Promise(res => { rec.onstop = res; rec.onerror = res; });
+  rec.ondataavailable = e => { if (e.data && e.data.size) ctx.chunks.push(e.data); };
+  try { rec.start(); } catch (err) { release(); state = 'idle'; render(); hint('mic', micProblem(err)); return; }
+  recCtx = ctx; state = 'rec'; render();
+  startMeter(ctx);
+  ctx.timer = setInterval(() => {
+    const dt = (performance.now() - ctx.t0) / 1000;
+    $('status').textContent = '录音中 ' + clock(dt) + '。说完点“停止”。';
+    setTrack(ctx.level, 'rec');
+  }, 80);
+  ctx.limit = setTimeout(() => { if (recCtx === ctx) stopRec(); }, 90000);
+}
+function startMeter(ctx) {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const ac = new AC();
+    if (ac.state === 'suspended' && ac.resume) ac.resume().catch(() => {});
+    const src = ac.createMediaStreamSource(ctx.stream), an = ac.createAnalyser();
+    an.fftSize = 512; src.connect(an);
+    const buf = new Uint8Array(an.fftSize);
+    let raf = 0;
+    const loop = () => {
+      an.getByteTimeDomainData(buf);
+      let peak = 0;
+      for (let i = 0; i < buf.length; i++) { const v = Math.abs(buf[i] - 128); if (v > peak) peak = v; }
+      ctx.level = Math.max(peak / 128 * 1.6, ctx.level * 0.86);
+      raf = requestAnimationFrame(loop);
+    };
+    loop();
+    ctx.meterStop = () => { cancelAnimationFrame(raf); try { src.disconnect(); ac.close(); } catch (e) {} };
+  } catch (e) {}
+}
+async function finalizeRecording() {
+  const ctx = recCtx;
+  if (!ctx) return false;
+  recCtx = null;
+  clearInterval(ctx.timer); clearTimeout(ctx.limit);
+  if (ctx.meterStop) ctx.meterStop();
+  const dur = (performance.now() - ctx.t0) / 1000;
+  try { if (ctx.rec.state !== 'inactive') ctx.rec.stop(); } catch (e) {}
+  await Promise.race([ctx.done, sleep(1500)]);
+  ctx.stream.getTracks().forEach(t => t.stop());
+  setSession('playback');
+  if (!ctx.chunks.length || dur < 0.3) return false;
+  const type = ctx.rec.mimeType || ctx.chunks[0].type || 'audio/webm';
+  setTake(ctx.lessonId, ctx.segId, new Blob(ctx.chunks, { type }), dur);
+  return true;
+}
+async function stopRec() {
+  const ctx = recCtx;
+  if (!ctx) return;
+  const segId = ctx.segId, op = ++opId;
+  const saved = await finalizeRecording();
+  if (op !== opId) { markRows(); return; }
+  state = 'idle'; render();
+  if (!saved) { toast('没录到声音，再来一次。'); return; }
+  const seg = curSeg();
+  if (db.settings.autoCompare && seg && seg.id === segId) {
+    await sleep(160);
+    if (op === opId) compare();
+  }
+}
+
+/* ---------- 自己断句（没有字幕时） ---------- */
+function explore() {
+  const go = () => {
+    if (!lesson) return;
+    if (!ready) { toast('视频还没准备好，稍等一下。'); return; }
+    const base = lesson.segs[Math.min(cur, lesson.segs.length - 1)];
+    let t = 0;
+    try { t = player.getCurrentTime() || 0; } catch (e) {}
+    let start;
+    if (base) start = t > base.e + 1.5 ? t : Math.max(base.s + 0.2, base.e - 0.3);   // 往回接 0.3 秒，免得漏掉下一句的开头
+    else start = t > 1 ? t : (lesson.startAt || 0);
+    beginExplore(start, true);
+  };
+  const p = interrupt();
+  if (p) p.then(go); else go();
+}
+function beginExplore(start, doSeek) {
+  const op = ++opId;
+  state = 'explore'; exploreStart = r2(start); cur = lesson.segs.length; revealed = false;
+  render();
+  let cmdAt = performance.now(), confirmed = !doSeek, hinted = false;
+  const seek = () => {
+    cmdAt = performance.now(); pendingPlay = true;
+    try { player.setPlaybackRate(db.settings.rate); player.seekTo(start, true); player.playVideo(); } catch (e) {}
+  };
+  if (doSeek) seek();
+  const iv = watch = setInterval(() => {
+    if (op !== opId) { clearInterval(iv); return; }
+    const st = pState(), t = pTime(), since = performance.now() - cmdAt;
+    if (!confirmed) {
+      if (st === 1 && Math.abs(t - start) < 0.75 && since > 120) { confirmed = true; pendingPlay = false; }
+      else if (st === 1 && since > 900) seek();
+      else if (st !== 1 && st !== 3 && since > 2500 && !hinted) { hinted = true; hint('tap', TAP_HINT); }
+      return;
+    }
+    if (hinted) { hinted = false; hintClear('tap'); }
+    $('status').textContent = '这一句已经放了 ' + Math.max(0, t - exploreStart).toFixed(1) + ' 秒';
+    if (st === 0 || (st === 2 && since > 600)) markEnd();
+  }, 60);
+}
+function markEnd() {
+  if (state !== 'explore') return;
+  const t = pTime();
+  opId++; clearInterval(watch); watch = 0;
+  try { player.pauseVideo(); } catch (e) {}
+  hintClear('tap');
+  state = 'idle';
+  const s = exploreStart;
+  if (t - s < 0.4) { cur = clamp(lesson.pos || 0, 0, Math.max(0, lesson.segs.length - 1)); render(); return; }
+  const seg = { id: lesson.nextId++, s, e: r2(t), t: '' };
+  let i = lesson.segs.findIndex(g => g.s > s);
+  if (i < 0) i = lesson.segs.length;
+  lesson.segs.splice(i, 0, seg);
+  cur = i; lesson.pos = i; touch();
+  renderList(); render();
+  if (db.settings.autoRec) startRec();
+}
+function cancelExplore() {
+  interrupt();
+  cur = clamp(lesson.pos || 0, 0, Math.max(0, lesson.segs.length - 1));
+  render();
+}
+
+/* 用户直接在视频上点了播放：有字幕就跟着高亮当前句，没字幕就当作在听新的一句 */
+function segIndexAt(t) {
+  let best = -1;
+  for (let i = 0; i < lesson.segs.length; i++) { const g = lesson.segs[i]; if (g.s <= t + 0.05 && t < g.e) best = i; }
+  return best;
+}
+function maybeFreePlay() {
+  if (!lesson || !ready || state !== 'idle' || pState() !== 1) return;
+  const t = pTime();
+  if (lesson.manual && segIndexAt(t) < 0) { beginExplore(Math.max(0, t - 0.5), false); return; }
+  const op = ++opId; state = 'free'; render();
+  const iv = watch = setInterval(() => {
+    if (op !== opId) { clearInterval(iv); return; }
+    const st = pState();
+    if (st !== 1 && st !== 3) { clearInterval(iv); state = 'idle'; render(); return; }
+    const j = segIndexAt(pTime());
+    if (j >= 0 && j !== cur) { cur = j; lesson.pos = j; revealed = false; touch(); render(); scrollRow(); }
+  }, 200);
+}
+
+/* ---------- 换句 ---------- */
+async function select(i, autoplay) {
+  if (!lesson || !lesson.segs.length) return;
+  const p = interrupt(); if (p) await p;
+  cur = clamp(i, 0, lesson.segs.length - 1);
+  lesson.pos = cur; revealed = false; touch();
+  render(); scrollRow();
+  if (autoplay) listen();
+}
+function next() {
+  if (!lesson) return;
+  if (cur + 1 < lesson.segs.length) select(cur + 1, true);
+  else if (lesson.manual) explore();
+  else toast('已经是最后一句了。');
+}
+function prev() {
+  if (!lesson || !lesson.segs.length) return;
+  select(cur - 1, true);
+}
+
+/* ---------- 调整句子 ---------- */
+function nudge(which, d) {
+  const seg = curSeg();
+  if (!seg) return;
+  if (which === 's') seg.s = r2(clamp(seg.s + d, 0, seg.e - 0.4));
+  else seg.e = r2(Math.max(seg.s + 0.4, seg.e + d));
+  touch(); renderList(); render();
+  if (which === 's') listen({ quiet: true });
+  else listen({ from: Math.max(seg.s, seg.e - 1.6), quiet: true });
+}
+async function mergeNext() {
+  const seg = curSeg(), nx = lesson && lesson.segs[cur + 1];
+  if (!seg || !nx) { toast('后面没有句子可以合并了。'); return; }
+  const p = interrupt(); if (p) await p;
+  seg.e = Math.max(seg.e, nx.e);
+  seg.t = [seg.t, nx.t].filter(Boolean).join(' ');
+  delete seg.d;
+  dropTake(lesson.id, seg.id); dropTake(lesson.id, nx.id);
+  lesson.segs.splice(cur + 1, 1);
+  touch(); renderList(); render();
+}
+let delArmed = 0;
+async function deleteSeg() {
+  const seg = curSeg();
+  if (!seg) return;
+  const b = $('delBtn');
+  if (!delArmed) {
+    b.textContent = '再点一次，确认删掉';
+    delArmed = setTimeout(() => { delArmed = 0; b.textContent = '删掉这句'; }, 3500);
+    return;
+  }
+  clearTimeout(delArmed); delArmed = 0; b.textContent = '删掉这句';
+  const p = interrupt(); if (p) await p;
+  dropTake(lesson.id, seg.id);
+  lesson.segs.splice(cur, 1);
+  cur = clamp(cur, 0, Math.max(0, lesson.segs.length - 1));
+  lesson.pos = cur; touch(); renderList(); render();
+}
+
+/* ---------- 画界面 ---------- */
+function setOn(id, on, label) {
+  const b = $(id);
+  b.classList.toggle('is-on', on);
+  const l = b.querySelector('.lbl');
+  if (l) l.textContent = on ? '停止' : label; else b.textContent = on ? '停止' : label;
+}
+function statusLine(take) {
+  switch (state) {
+    case 'listen': return [cmpMode ? '对比：先放原声' : '正在放原声', 's-orig'];
+    case 'mine': return [cmpMode ? '对比：这是你的录音' : '正在放你的录音', 's-mine'];
+    case 'prep': return ['正在打开麦克风…', 's-rec'];
+    case 'rec': return ['录音中', 's-rec'];
+    case 'explore': return ['', ''];
+    case 'free': return ['视频在连续播放，暂停后可以练当前这句。', ''];
+    default:
+      if (!curSeg()) return ['', ''];
+      return take ? ['已录 ' + take.dur.toFixed(1) + ' 秒。点“对比”听听差在哪。', ''] : ['先听原声，再点“录音”跟着说一遍。', ''];
+  }
+}
+function render() {
+  if (!lesson) return;
+  const segs = lesson.segs, n = segs.length, seg = curSeg(), take = getTake(seg);
+  const exploring = state === 'explore', empty = !n && !exploring;
+  $('transport').hidden = $('transport2').hidden = exploring || empty;
+  $('exploreBox').hidden = !exploring;
+  $('startBox').hidden = !empty;
+  $('adjust').hidden = exploring || empty;
+  $('resegRow').hidden = !lesson.raw;
+  if (lesson.raw && $('resegConfirm').hidden) $('reseg').value = lesson.mode || 'auto';
+
+  $('segNo').textContent = exploring ? '新的一句' : n ? '第 ' + (cur + 1) + ' 句，共 ' + n + ' 句' : '还没有句子';
+  $('segTime').textContent = exploring ? '从 ' + clock(exploreStart) + ' 开始' : seg ? clock(seg.s) + ' – ' + clock(seg.e) : '';
+
+  const st = $('segText');
+  const hasText = !!(seg && seg.t && !exploring);
+  const veiled = hasText && db.settings.hideText && !revealed;
+  st.className = 'sentence' + (hasText ? '' : ' note') + (veiled ? ' veiled' : '');
+  if (hasText) { st.textContent = seg.t; st.lang = 'it'; }
+  else {
+    st.removeAttribute('lang');
+    st.textContent = exploring ? '认真听。这句话一说完，就点下面的大按钮。'
+      : seg ? '这句是你自己断的，没有文字。'
+      : '这个练习没有字幕，句子由你来断：点“开始听”，一句话说完时点“这句说完了”。';
+  }
+  $('peekBtn').hidden = !(hasText && db.settings.hideText);
+  $('peekBtn').textContent = revealed ? '盖住' : '看一眼';
+
+  setOn('listenBtn', state === 'listen' && !cmpMode, '听原声');
+  setOn('cmpBtn', cmpMode, '对比');
+  setOn('mineBtn', state === 'mine' && !cmpMode, '听我的');
+  $('cmpBtn').disabled = !take && !cmpMode;
+  $('mineBtn').disabled = !take;
+  const rb = $('recBtn');
+  rb.classList.toggle('is-on', state === 'rec');
+  rb.querySelector('.lbl').textContent = state === 'rec' ? '停止' : state === 'prep' ? '稍等…' : take ? '重录' : '录音';
+  $('doneBtn').setAttribute('aria-pressed', seg && seg.d ? 'true' : 'false');
+  $('doneBtn').textContent = seg && seg.d ? '✓ 过关了' : '过关';
+  $('prevBtn').disabled = cur <= 0;
+  const atEnd = cur >= n - 1;
+  $('nextBtn').textContent = atEnd && lesson.manual ? '听新的一句 ›' : '下一句 ›';
+  $('nextBtn').disabled = atEnd && !lesson.manual;
+
+  if (state !== 'explore') {
+    const sl = statusLine(take);
+    $('status').textContent = sl[0];
+    $('status').className = 'status num ' + sl[1];
+  } else $('status').className = 'status num s-orig';
+  if (state === 'idle' || state === 'prep' || state === 'explore' || state === 'free') setTrack(0, 'orig');
+
+  const done = segs.filter(g => g.d).length;
+  $('tally').textContent = n ? '过关 ' + done + ' / ' + n : '';
+  $('tally').hidden = !n;
+  markRows();
+}
+function renderList() {
+  const ol = $('segList');
+  ol.textContent = '';
+  if (!lesson) return;
+  const frag = document.createDocumentFragment();
+  lesson.segs.forEach((g, i) => {
+    const li = document.createElement('li');
+    const b = el('button', 'rowb'); b.type = 'button'; b.dataset.i = i;
+    const tx = el('span', 'tx' + (g.t ? '' : ' no-tx'), g.t || clock(g.s) + ' – ' + clock(g.e));
+    if (g.t) tx.lang = 'it';
+    b.append(el('span', 'n num', String(i + 1)), tx, el('span', 'fl'), el('span', 'tm num', g.t ? clock(g.s) : ''));
+    li.appendChild(b); frag.appendChild(li);
+  });
+  ol.appendChild(frag);
+}
+function markRows() {
+  if (!lesson) return;
+  const rows = $('segList').children;
+  for (let i = 0; i < rows.length; i++) {
+    const g = lesson.segs[i];
+    if (!g) continue;
+    const isCur = i === cur && state !== 'explore';
+    rows[i].classList.toggle('is-cur', isCur);
+    rows[i].classList.toggle('is-done', !!g.d);
+    rows[i].classList.toggle('has-take', takes.has(takeKey(lesson.id, g.id)));
+    if (isCur) rows[i].firstChild.setAttribute('aria-current', 'true'); else rows[i].firstChild.removeAttribute('aria-current');
+  }
+}
+const wide = window.matchMedia('(min-width:960px)');
+function scrollRow() {
+  if (!wide.matches) return;   // 手机上列表跟着页面滚，不去动它
+  const row = $('segList').children[cur], list = row && row.closest('.list');
+  if (!row || !list) return;
+  const top = row.offsetTop, h = row.offsetHeight;
+  if (top < list.scrollTop + 60 || top + h > list.scrollTop + list.clientHeight - 20) list.scrollTop = top - list.clientHeight / 2 + h / 2;
+}
+function syncOptions() {
+  document.querySelectorAll('input[name=rate]').forEach(r => { r.checked = Number(r.value) === db.settings.rate; });
+  $('optCompare').checked = !!db.settings.autoCompare;
+  $('optRec').checked = !!db.settings.autoRec;
+  $('optNext').checked = !!db.settings.autoNext;
+  $('optHide').checked = !!db.settings.hideText;
+  document.body.classList.toggle('hide-text', !!db.settings.hideText);
+}
+
+/* ---------- 首页 ---------- */
+let delLessonArmed = null;
+function renderHome() {
+  const ids = Object.keys(db.lessons).sort((a, b) => (db.lessons[b].updated || 0) - (db.lessons[a].updated || 0));
+  $('noLessons').hidden = ids.length > 0;
+  const ul = $('lessonList');
+  ul.textContent = '';
+  for (const id of ids) {
+    const l = db.lessons[id], n = l.segs.length, done = l.segs.filter(g => g.d).length;
+    const li = document.createElement('li');
+    const a = el('a', 'lesson'); a.href = '#p=' + id;
+    const bits = [n ? n + ' 句' : '还没有句子'];
+    if (n) bits.push('过关 ' + done, '练到第 ' + (clamp(l.pos || 0, 0, n - 1) + 1) + ' 句');
+    bits.push(l.manual ? '自己断句' : '按字幕断句');
+    a.append(el('span', 'lt', l.title || 'YouTube 视频 ' + id), el('span', 'ls num', bits.join(' · ')));
+    const d = el('button', 'ghost', '删除'); d.type = 'button'; d.dataset.del = id;
+    li.append(a, d); ul.appendChild(li);
+  }
+  const b = $('importBanner');
+  b.hidden = !pendingImport;
+  if (pendingImport) $('importText').textContent = '链接里带来一个练习：' + (pendingImport.title || pendingImport.id) + '（' + pendingImport.segs.length + ' 句）。这台设备上已经有同一个视频的练习了，要替换吗？';
+}
+function showHome() {
+  $('home').hidden = false; $('practice').hidden = true;
+  $('backBtn').hidden = $('shareBtn').hidden = $('tally').hidden = true;
+  $('brand').hidden = false;
+  document.title = 'Ripeti · 逐句跟读';
+  renderHome();
+}
+function formError(msg) { const e = $('formErr'); e.textContent = msg || ''; e.hidden = !msg; }
+let overwriteArmed = '';
+function submitNew(ev) {
+  ev.preventDefault();
+  formError('');
+  const urlText = $('url').value.trim(), txText = $('tx').value.trim();
+  const code = (urlText + '\n' + txText).match(/#(L[01][\w-]{8,})/);
+  if (code) { location.hash = code[1]; return; }
+  const link = parseLink(urlText);
+  if (!link) { formError(urlText ? '认不出这是哪个 YouTube 视频。请粘贴完整的视频链接，比如 https://www.youtube.com/watch?v=…' : '先贴一个 YouTube 视频链接。'); $('url').focus(); return; }
+  let parsed = null;
+  if (txText) {
+    parsed = parseTranscript(txText);
+    if (!parsed) { formError('这段文字里没找到时间（比如 0:12）。请连同时间一起复制；如果拿不到带时间的字幕，就把这个框清空，改成自己断句。'); $('tx').focus(); return; }
+  }
+  const existing = db.lessons[link.id];
+  if (existing && parsed && overwriteArmed !== link.id) {
+    overwriteArmed = link.id;
+    formError('这个视频已经有一个练习了。用新字幕重建会清掉原来的过关记录。再点一次“开始练习”确认。');
+    return;
+  }
+  overwriteArmed = '';
+  if (!existing || parsed) {
+    if (lesson && lesson.id === link.id) closeLesson();
+    dropLessonTakes(link.id);   // 句子重新编号了，旧录音不能再对上号
+    db.lessons[link.id] = makeLesson(link.id, parsed, $('mode').value, link.at);
+    if (existing && existing.title) db.lessons[link.id].title = existing.title;
+    flushDb();
+  }
+  $('url').value = ''; $('tx').value = '';
+  go('#p=' + link.id);
+}
+
+/* ---------- 进出练习、路由 ---------- */
+function go(hash) { if (location.hash === hash) route(); else location.hash = hash; }
+function closeLesson() {
+  if (!lesson) return;
+  interrupt();
+  destroyPlayer();
+  hintClear();
+  lesson = null; state = 'idle';
+  flushDb();
+}
+async function openLesson(id) {
+  if (lesson && lesson.id === id) return;
+  closeLesson();
+  lesson = db.lessons[id];
+  if (!Array.isArray(lesson.segs)) lesson.segs = [];
+  if (!lesson.nextId) lesson.nextId = lesson.segs.reduce((m, g) => Math.max(m, g.id || 0), 0) + 1;
+  cur = clamp(lesson.pos || 0, 0, Math.max(0, lesson.segs.length - 1));
+  state = 'idle'; revealed = false;
+  $('home').hidden = true; $('practice').hidden = false;
+  $('backBtn').hidden = $('shareBtn').hidden = false;
+  $('brand').hidden = true;
+  $('adjust').open = false; $('resegConfirm').hidden = true;
+  $('lessonTitle').textContent = lesson.title || 'YouTube 视频 ' + id;
+  document.title = (lesson.title ? lesson.title + ' · ' : '') + 'Ripeti';
+  syncOptions(); renderList(); render(); scrollRow();
+  window.scrollTo(0, 0);
+  const mine = lesson;
+  const connect = async () => {
+    playerMsg('正在连接 YouTube…');
+    try { await loadYT(); }
+    catch (e) { if (lesson === mine) playerMsg('连不上 YouTube。检查一下网络或代理。', connect); return; }
+    if (lesson === mine) mountPlayer();
+  };
+  connect();
+}
+async function route() {
+  let h = location.hash.slice(1);
+  try { h = decodeURIComponent(h); } catch (e) {}
+  if (/^L[01][\w-]+$/.test(h)) {
+    let l = null;
+    try { l = await unpackLesson(h); } catch (e) {}
+    history.replaceState(null, '', location.pathname + location.search);
+    if (!l || !l.id) { closeLesson(); showHome(); toast('这个链接不完整，可能在发送时被截断了。'); return; }
+    if (db.lessons[l.id]) { pendingImport = l; closeLesson(); showHome(); return; }
+    db.lessons[l.id] = l; flushDb();
+    toast('练习已经带过来了。');
+    go('#p=' + l.id);
+    return;
+  }
+  const m = h.match(/^p=([\w-]{11})$/);
+  if (m && db.lessons[m[1]]) { openLesson(m[1]); return; }
+  closeLesson(); showHome();
+}
+
+/* ---------- 分享 ---------- */
+async function openShare() {
+  if (!lesson) return;
+  const code = await packLesson(lesson);
+  const url = location.origin + location.pathname + '#' + code;
+  $('shareUrl').value = url;
+  const notes = [];
+  if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) notes.push('现在这个页面开在本机地址上，这个链接只能在这台电脑上打开。');
+  if (url.length > 16000) notes.push('这个链接很长，有些聊天软件会把它截断。发邮件或者存进备忘录更稳妥。');
+  $('shareNote').textContent = notes.join(' ');
+  $('shareNote').hidden = !notes.length;
+  $('shareSys').hidden = !(navigator.share && window.matchMedia('(pointer:coarse)').matches);
+  $('sharePanel').hidden = false;
+  $('shareCopy').focus();
+}
+function copyShare() {
+  const input = $('shareUrl');
+  const fallback = () => {
+    input.focus(); input.select(); input.setSelectionRange(0, input.value.length);
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) {}
+    toast(ok ? '链接已复制。' : '没能自动复制，请长按或选中上面的链接手动复制。');
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(input.value).then(() => toast('链接已复制。'), fallback);
+  else fallback();
+}
+
+/* ---------- 让浏览器允许之后自动放录音 ---------- */
+let unlocked = false;
+function unlockAudio() {
+  if (unlocked) return;
+  unlocked = true;
+  try {
+    const n = 800, buf = new Uint8Array(44 + n), dv = new DataView(buf.buffer);
+    const w = (o, s) => { for (let i = 0; i < s.length; i++) buf[o + i] = s.charCodeAt(i); };
+    w(0, 'RIFF'); dv.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); dv.setUint32(16, 16, true);
+    dv.setUint16(20, 1, true); dv.setUint16(22, 1, true); dv.setUint32(24, 8000, true); dv.setUint32(28, 8000, true);
+    dv.setUint16(32, 1, true); dv.setUint16(34, 8, true); w(36, 'data'); dv.setUint32(40, n, true);
+    buf.fill(128, 44);
+    if (state === 'mine') return;
+    audio.src = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+    const p = audio.play();
+    if (p && p.catch) p.catch(() => {});
+  } catch (e) {}
+}
+document.addEventListener('click', unlockAudio, true);
+document.addEventListener('touchend', unlockAudio, true);
+
+/* ---------- 接线 ---------- */
+function wire() {
+  $('newForm').addEventListener('submit', submitNew);
+  $('url').addEventListener('input', () => { overwriteArmed = ''; });
+  $('backBtn').onclick = () => { location.hash = ''; };
+  $('brand').onclick = e => { e.preventDefault(); location.hash = ''; };
+  $('lessonList').addEventListener('click', e => {
+    const b = e.target.closest('button[data-del]');
+    if (!b) return;
+    const id = b.dataset.del;
+    if (delLessonArmed !== id) { delLessonArmed = id; renderHome(); const nb = $('lessonList').querySelector('button[data-del="' + id + '"]'); if (nb) nb.textContent = '确认删除'; return; }
+    delLessonArmed = null;
+    dropLessonTakes(id);
+    delete db.lessons[id]; flushDb(); renderHome();
+  });
+  $('importYes').onclick = () => { const l = pendingImport; pendingImport = null; if (!l) return; dropLessonTakes(l.id); db.lessons[l.id] = l; flushDb(); go('#p=' + l.id); };
+  $('importNo').onclick = () => { pendingImport = null; renderHome(); };
+
+  $('listenBtn').onclick = () => { if (state === 'listen' && !cmpMode) stopAll(); else listen(); };
+  $('recBtn').onclick = () => { if (state === 'rec') stopRec(); else if (state === 'prep') stopAll(); else startRec(); };
+  $('cmpBtn').onclick = () => { if (cmpMode) stopAll(); else compare(); };
+  $('mineBtn').onclick = () => { if (state === 'mine' && !cmpMode) stopAll(); else hearMine(); };
+  $('prevBtn').onclick = prev;
+  $('nextBtn').onclick = next;
+  $('doneBtn').onclick = () => { const seg = curSeg(); if (!seg) return; if (seg.d) delete seg.d; else seg.d = true; touch(); render(); };
+  $('markBtn').onclick = markEnd;
+  $('cancelBtn').onclick = cancelExplore;
+  $('beginBtn').onclick = explore;
+  $('peekBtn').onclick = () => { revealed = !revealed; render(); };
+  $('segList').addEventListener('click', e => {
+    const b = e.target.closest('button[data-i]');
+    if (!b) return;
+    select(Number(b.dataset.i), true);
+    if (!wide.matches) window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  document.querySelectorAll('input[name=rate]').forEach(r => r.addEventListener('change', () => {
+    db.settings.rate = Number(r.value); saveDb();
+    try { if (ready) player.setPlaybackRate(db.settings.rate); } catch (e) {}
+  }));
+  const opt = (id, key) => $(id).addEventListener('change', () => { db.settings[key] = $(id).checked; saveDb(); syncOptions(); revealed = false; render(); });
+  opt('optCompare', 'autoCompare'); opt('optRec', 'autoRec'); opt('optNext', 'autoNext'); opt('optHide', 'hideText');
+
+  $('adjust').addEventListener('click', e => { const b = e.target.closest('button[data-nudge]'); if (b) nudge(b.dataset.nudge, Number(b.dataset.d)); });
+  $('mergeBtn').onclick = mergeNext;
+  $('delBtn').onclick = deleteSeg;
+  $('reseg').addEventListener('change', () => { $('resegConfirm').hidden = $('reseg').value === (lesson.mode || 'auto'); });
+  $('resegNo').onclick = () => { $('resegConfirm').hidden = true; render(); };
+  $('resegYes').onclick = async () => {
+    const p = interrupt(); if (p) await p;
+    for (const g of lesson.segs) dropTake(lesson.id, g.id);
+    applySegs(lesson, $('reseg').value);
+    cur = 0; touch(); $('resegConfirm').hidden = true;
+    renderList(); render();
+  };
+
+  $('shareBtn').onclick = openShare;
+  $('shareClose').onclick = () => { $('sharePanel').hidden = true; };
+  $('sharePanel').addEventListener('click', e => { if (e.target === $('sharePanel')) $('sharePanel').hidden = true; });
+  $('shareCopy').onclick = copyShare;
+  $('shareSys').onclick = () => { navigator.share({ title: 'Ripeti', url: $('shareUrl').value }).catch(() => {}); };
+
+  // 用鼠标或手指点过的按钮不留焦点，这样空格键一直是“听原声”
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && e.detail > 0) b.blur(); });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !$('sharePanel').hidden) { $('sharePanel').hidden = true; return; }
+    if (!lesson || !$('sharePanel').hidden || e.ctrlKey || e.metaKey || e.altKey) return;
+    const a = document.activeElement, tag = a && a.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON' || tag === 'SUMMARY' || tag === 'A') return;
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    const exploring = state === 'explore', has = !!curSeg();
+    if (k === ' ') { e.preventDefault(); if (exploring) markEnd(); else if (!has) explore(); else $('listenBtn').click(); }
+    else if (exploring) { if (k === 'Escape') cancelExplore(); }
+    else if (k === 'r' && has) $('recBtn').click();
+    else if (k === 'c' && has) $('cmpBtn').click();
+    else if (k === 'm' && has) $('mineBtn').click();
+    else if (k === 'd' && has) $('doneBtn').click();
+    else if (k === 'ArrowRight') { e.preventDefault(); next(); }
+    else if (k === 'ArrowLeft') { e.preventDefault(); prev(); }
+    else if (k === 'Escape') stopAll();
+  });
+  // 点过视频后焦点会留在视频里，键盘就失灵了；把焦点要回来
+  window.addEventListener('blur', () => setTimeout(() => {
+    const a = document.activeElement;
+    if (a && a.tagName === 'IFRAME') { a.blur(); try { window.focus(); } catch (e) {} }
+  }, 300));
+  window.addEventListener('hashchange', route);
+  window.addEventListener('pagehide', flushDb);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flushDb(); });
+}
+
+loadDb();
+wire();
+route();
+})();
+</script>
+</body>
+</html>
