@@ -106,9 +106,10 @@ button:disabled{cursor:default}
 .need summary{cursor:pointer}
 .need details p{margin:6px 0}
 .need textarea{display:block;width:100%;margin-bottom:8px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 10px;font-size:.875rem}
+.need details ol{margin:8px 0 4px}
 .need-no{justify-self:start;border-color:transparent;padding-left:0;color:var(--muted);text-decoration:underline}
-.need-phone{display:none}
-@media (pointer:coarse){.need-steps{display:none}.need-phone{display:block}}
+.need .on-phone{display:none}
+@media (pointer:coarse){.need .on-desk{display:none}.need .on-phone{display:block}}
 .card{display:grid;gap:10px}
 .meta{display:flex;align-items:center;gap:14px;font-size:.8125rem;color:var(--muted);min-height:28px}
 .meta .peek{margin-left:auto;min-height:28px;padding:2px 10px;font-size:.8125rem}
@@ -243,6 +244,7 @@ body.hide-text .rowb .tx[lang]{filter:blur(6px)}
       <p>每句的起止时间是按字幕估算出来的，前后可能差半秒左右，练习时可以微调。</p>
       <p><b>不填字幕</b>也能练：视频会一直放，一句话说完时你点一下“这句说完了”，页面就在那里停下并记住这个位置。</p>
       <p>在电脑上建好的练习，可以用“发到另一台设备”把切好的句子带到手机上。</p>
+      <p><b>只有手机</b>：先贴链接开始练习，练习页顶部有手机上的做法。不想折腾的话，也可以在练习页选“每 4 秒”这类选项，让页面按固定时长自己停，只是停的位置不一定在句子结尾。</p>
     </details>
     <div class="inline">
       <label for="mode">断句</label>
@@ -286,19 +288,29 @@ body.hide-text .rowb .tx[lang]{filter:blur(6px)}
 
     <section class="need pad" id="needBox" hidden>
       <p><b>这个练习没有字幕，所以每句都要你自己点“这句说完了”。</b>把这个视频的文稿带过来，页面就能自动按句子停：</p>
-      <ol class="need-steps">
+      <ol class="on-desk">
         <li><a id="needLink" href="#" target="_blank" rel="noopener">在新标签页打开这个视频的 YouTube 页面</a>。</li>
         <li>在那个页面上，点书签栏里的“Ripeti 导入”。还没装的话，先把这个按钮拖到书签栏：<a class="grab-link" data-grab href="#">Ripeti 导入</a></li>
       </ol>
-      <details class="need-steps">
-        <summary>不装书签，手动复制文稿</summary>
-        <p>在 YouTube 页面展开视频简介，点“内容转文字”（英文界面叫 Show transcript）。用鼠标从文稿第一行拖选到最后一行，复制，粘贴到下面的框里。</p>
+      <p class="on-phone">有电脑的话最省事：在电脑上导入，再点“发到另一台设备”，把切好的句子带到手机上。</p>
+      <details class="on-phone">
+        <summary>只用手机：先装一次书签，以后每个视频点两下</summary>
+        <ol>
+          <li><button type="button" class="ghost" id="copyGrab">复制书签代码</button></li>
+          <li>把随便一个网页存成书签，名称改成 <b>Ripeti</b>，再把这个书签的网址整个换成刚才复制的代码。iPhone 的 Safari：点书签图标 › 编辑 › 点那个书签。安卓的 Chrome：⋮ › 书签 › 那个书签右边的 ⋮ › 修改。</li>
+          <li>以后每个视频：<a id="needLinkPhone" href="#" target="_blank" rel="noopener">用浏览器打开它的电脑版 YouTube 页面</a>。如果跳进了 YouTube App，回来长按这个链接，选“在新标签页中打开”。</li>
+          <li>在那个页面上运行书签。Safari：点底部的书签图标，再点 Ripeti。Chrome：点地址栏，输入 Ripeti，点带星号的那一条。</li>
+        </ol>
+      </details>
+      <details>
+        <summary>手动粘贴文稿</summary>
+        <p class="on-desk">在 YouTube 页面展开视频简介，点“内容转文字”（英文界面叫 Show transcript）。用鼠标从文稿第一行拖选到最后一行，复制，粘贴到下面的框里。</p>
+        <p class="on-phone">手上有这个视频带时间的文稿（一行行以 0:12 这样的时间开头的文字，或者 .srt 字幕的内容），粘贴到下面的框里。</p>
         <textarea id="needTx" rows="3" spellcheck="false" placeholder="把文稿粘贴到这里"></textarea>
         <p id="needErr" class="err" role="alert" hidden></p>
         <button type="button" class="ghost" id="needGo">用这份文稿自动断句</button>
       </details>
-      <p class="need-phone">这一步要在电脑上做。在电脑上导入之后，点“发到另一台设备”，把切好的句子带到手机上。</p>
-      <button type="button" class="ghost need-no" id="needNo">我就手动断句，不用提醒</button>
+      <button type="button" class="ghost need-no" id="needNo">我就这样练，不用提醒</button>
     </section>
 
     <section class="card pad">
@@ -357,6 +369,15 @@ body.hide-text .rowb .tx[lang]{filter:blur(6px)}
       <label><input type="checkbox" id="optRec"> 听完自动开始录音</label>
       <label><input type="checkbox" id="optNext"> 对比完自动下一句</label>
       <label><input type="checkbox" id="optHide"> 先不看文字</label>
+      <fieldset class="speed" id="chunkBox" hidden>
+        <legend>没有字幕时</legend>
+        <span>
+          <input type="radio" name="chunk" id="chunk0" value="0"><label for="chunk0">自己点停</label>
+          <input type="radio" name="chunk" id="chunk4" value="4"><label for="chunk4">每 4 秒</label>
+          <input type="radio" name="chunk" id="chunk6" value="6"><label for="chunk6">每 6 秒</label>
+          <input type="radio" name="chunk" id="chunk8" value="8"><label for="chunk8">每 8 秒</label>
+        </span>
+      </fieldset>
     </div>
 
     <details class="adjust pad" id="adjust">
@@ -833,6 +854,11 @@ function grabber(BASE) {
   (async function () {
     var v = new URLSearchParams(location.search).get('v');
     if (!/(^|\.)youtube\.com$/.test(location.hostname) || !v) { alert('Ripeti：请先打开一个 YouTube 视频的播放页面，再点这个书签。'); return; }
+    if (location.hostname === 'm.youtube.com') {
+      alert('Ripeti：手机版 YouTube 页面里没有文稿。接下来会转到电脑版页面，等它打开后，请再运行一次这个书签。');
+      location.href = 'https://www.youtube.com/watch?v=' + v + '&app=desktop';
+      return;
+    }
     var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
     var read = function () {
       var out = [];
@@ -1276,8 +1302,11 @@ function beginExplore(start, doSeek) {
       return;
     }
     if (hinted) { hinted = false; hintClear('tap'); }
-    $('status').textContent = '这一句已经放了 ' + Math.max(0, t - exploreStart).toFixed(1) + ' 秒';
-    if (st === 0 || (st === 2 && since > 600)) markEnd();
+    const played = Math.max(0, t - exploreStart);
+    $('status').textContent = lesson.chunk
+      ? '已放 ' + played.toFixed(1) + ' 秒，放满 ' + lesson.chunk + ' 秒自己停'
+      : '这一句已经放了 ' + played.toFixed(1) + ' 秒';
+    if (st === 0 || (st === 2 && since > 600) || (lesson.chunk && played >= lesson.chunk)) markEnd();
   }, 60);
 }
 function markEnd() {
@@ -1412,7 +1441,12 @@ function render() {
   $('adjust').hidden = exploring || empty;
   const need = !!lesson.manual && !lesson.noAsk;
   $('needBox').hidden = !need;
-  if (need) $('needLink').href = 'https://www.youtube.com/watch?v=' + lesson.id;
+  if (need) {
+    $('needLink').href = 'https://www.youtube.com/watch?v=' + lesson.id;
+    $('needLinkPhone').href = 'https://www.youtube.com/watch?v=' + lesson.id + '&app=desktop';
+  }
+  $('chunkBox').hidden = !lesson.manual;
+  document.querySelectorAll('input[name=chunk]').forEach(r => { r.checked = Number(r.value) === (lesson.chunk || 0); });
   $('resegRow').hidden = !lesson.raw;
   if (lesson.raw && $('resegConfirm').hidden) $('reseg').value = lesson.mode || 'auto';
 
@@ -1426,8 +1460,10 @@ function render() {
   if (hasText) { st.textContent = seg.t; st.lang = 'it'; }
   else {
     st.removeAttribute('lang');
-    st.textContent = exploring ? '认真听。这句话一说完，就点下面的大按钮。'
-      : seg ? '这句是你自己断的，没有文字。'
+    const k = lesson.chunk || 0;
+    st.textContent = exploring ? (k ? '认真听。放满 ' + k + ' 秒会自己停，想早点停就点下面的大按钮。' : '认真听。这句话一说完，就点下面的大按钮。')
+      : seg ? (k ? '这一段是按时长切的，没有文字。' : '这句是你自己断的，没有文字。')
+      : k ? '这个练习没有字幕。点“开始听”，每放 ' + k + ' 秒会自己停一次。'
       : '这个练习没有字幕，句子由你来断：点“开始听”，一句话说完时点“这句说完了”。';
   }
   $('peekBtn').hidden = !(hasText && db.settings.hideText);
@@ -1713,11 +1749,31 @@ document.addEventListener('touchend', unlockAudio, true);
 function wire() {
   $('newForm').addEventListener('submit', submitNew);
   $('url').addEventListener('input', () => { overwriteArmed = ''; });
-  const bookmarklet = 'javascript:' + encodeURIComponent('(' + grabber.toString() + ')(' + JSON.stringify(location.origin + location.pathname) + ')');
+  const bookmarklet = 'javascript:' + encodeURIComponent('(' + grabber.toString().replace(/\n\s*/g, '') + ')(' + JSON.stringify(location.origin + location.pathname) + ')');
   document.querySelectorAll('[data-grab]').forEach(a => {
     a.href = bookmarklet;
     a.addEventListener('click', e => { e.preventDefault(); toast('把这个按钮拖到书签栏里用，在这里点没有效果。'); });
   });
+  // 手机上没法拖，只能把书签代码复制出来，自己粘到一个书签的网址里
+  $('copyGrab').onclick = () => {
+    const done = () => toast('书签代码已复制。接着照第 2 步，把它粘到一个书签的网址里。');
+    const manual = () => {
+      const ta = document.createElement('textarea');
+      ta.value = bookmarklet; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:0;top:0;opacity:0';
+      document.body.appendChild(ta); ta.focus(); ta.select(); ta.setSelectionRange(0, ta.value.length);
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      ta.remove();
+      if (ok) done(); else toast('这个浏览器不让网页复制。请换用 Safari 或 Chrome 打开本页面再试。');
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(bookmarklet).then(done, manual);
+    else manual();
+  };
+  document.querySelectorAll('input[name=chunk]').forEach(r => r.addEventListener('change', () => {
+    if (!lesson || !r.checked) return;
+    lesson.chunk = Number(r.value) || 0;
+    touch(); render();
+  }));
   $('needGo').onclick = () => {
     const ok = adoptTranscript($('needTx').value);
     $('needErr').hidden = ok;
