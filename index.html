@@ -68,8 +68,15 @@ button:disabled{cursor:default}
 .new .inline label{margin:0;white-space:nowrap}
 .help{font-size:.9375rem;color:var(--muted)}
 .help summary{cursor:pointer;color:var(--ink);padding:4px 0}
-.help ol{margin:6px 0 8px;padding-left:1.4em}
+.help ol,.help ul{margin:6px 0 8px;padding-left:1.4em}
+.help li{margin:4px 0}
 .help p{margin:6px 0}
+.grab{display:grid;gap:8px}
+.grab h2{font-size:1rem;margin:0}
+.grab ol{margin:0;padding-left:1.4em;display:grid;gap:6px}
+.grab p{margin:0;font-size:.875rem;max-width:42em}
+.grab-link{display:inline-block;padding:3px 12px;border:1.5px dashed var(--orig);border-radius:8px;color:var(--orig);font-weight:650;text-decoration:none;cursor:grab}
+@media (pointer:coarse){.grab{display:none}}
 .primary{border:0;background:var(--orig);color:var(--on-orig);border-radius:10px;min-height:50px;padding:8px 22px;font-weight:650;margin-top:14px;justify-self:start}
 .err{margin:6px 0 0;color:var(--rec)}
 .mine h2,.list h2{font-size:1rem;margin:0 0 6px}
@@ -121,7 +128,8 @@ button:disabled{cursor:default}
 .b-cmp.is-on{border-color:var(--ink)}
 @keyframes pulse{50%{box-shadow:0 0 0 7px color-mix(in srgb,var(--rec) 22%,transparent)}}
 .transport2{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.sm{min-height:48px;padding:4px 2px;border:1px solid var(--line);border-radius:10px;background:transparent;font-size:.9375rem}
+.sm{min-height:48px;padding:4px 2px;border:1px solid var(--line);border-radius:10px;background:transparent;font-size:.9375rem;line-height:1.2}
+@media (max-width:400px){.sm{font-size:.8125rem}.transport{gap:8px}.transport2{gap:6px}}
 .sm:disabled{opacity:.4}
 .sm.is-on{border-color:var(--ink)}
 #mineBtn{color:var(--mine)}
@@ -149,7 +157,8 @@ button:disabled{cursor:default}
 @media (pointer:coarse){.keys{display:none}}
 
 .list{min-width:0;padding:8px var(--gr) 40px var(--gl);border-top:1px solid var(--line)}
-.list h2{padding-top:10px;overflow-wrap:anywhere}
+.list-head{display:flex;align-items:baseline;justify-content:space-between;gap:14px;padding:10px 0 6px}
+.list h2{margin:0;min-width:0;overflow-wrap:anywhere}
 .list ol{list-style:none;margin:0;padding:0}
 .rowb{display:grid;grid-template-columns:2.2em minmax(0,1fr) auto auto;gap:10px;align-items:baseline;width:100%;min-height:46px;
   padding:10px 8px;border:0;border-bottom:1px solid var(--line);background:transparent;text-align:left}
@@ -181,7 +190,7 @@ body.hide-text .rowb .tx[lang]{filter:blur(6px)}
   .hint{padding:10px 14px;border-radius:8px}
   .sentence{font-size:1.625rem}
   .list{position:sticky;top:74px;max-height:calc(100vh - 96px);overflow:auto;padding:0 4px 0 0;border-top:0}
-  .list h2{position:sticky;top:0;background:var(--bg);padding:0 0 8px;z-index:1}
+  .list-head{position:sticky;top:0;background:var(--bg);padding:0 0 8px;z-index:1}
 }
 @media (prefers-reduced-motion:reduce){.b-rec.is-on{animation:none}}
 </style>
@@ -192,7 +201,6 @@ body.hide-text .rowb .tx[lang]{filter:blur(6px)}
   <button type="button" id="backBtn" class="ghost" hidden>‹ 练习列表</button>
   <a class="brand" id="brand" href="#"><b lang="it">Ripeti</b><span>逐句跟读</span></a>
   <span class="grow"></span>
-  <span id="tally" class="tally num" hidden></span>
   <button type="button" id="shareBtn" class="ghost" hidden>发到另一台设备</button>
 </header>
 
@@ -216,28 +224,39 @@ body.hide-text .rowb .tx[lang]{filter:blur(6px)}
     <label for="tx">字幕文本<span class="opt">可以不填</span></label>
     <textarea id="tx" rows="6" spellcheck="false" autocapitalize="off" placeholder="0:00&#10;Ciao a tutti e benvenuti!&#10;0:03&#10;Come state?"></textarea>
     <details class="help">
-      <summary>字幕文本从哪来？不填会怎样？</summary>
-      <p><b>有字幕文本</b>，页面会按字幕自动一句一句停，还能看到文字：</p>
-      <ol>
-        <li>在电脑上打开那个视频，展开视频下方的简介，点“显示转写文稿”（英文界面叫 Show transcript，意大利语界面叫 Mostra trascrizione）。</li>
-        <li>在右侧文稿里从第一行拖选到最后一行，复制，粘贴到上面的框里。</li>
-      </ol>
-      <p>直接粘贴 .srt 或 .vtt 字幕文件的内容也可以，而且切得更准。YouTube 文稿里的时间只精确到秒，所以每句前后可能多带出半个词，练习时可以微调。</p>
-      <p><b>不填</b>也能练：视频会一直放，一句话说完时你点一下“这句说完了”，页面就在那里停下并记住这个位置。手机上这样最方便。</p>
-      <p>在电脑上建好的练习，可以用“发到另一台设备”把句子带到手机上。</p>
+      <summary>怎样才能自动按句子停？</summary>
+      <p>页面拿到这个视频的字幕文字，才能自动一句一句停。YouTube 不让别的网站直接读它的字幕，所以要由你把文字带过来。两种办法，都在电脑上做：</p>
+      <ul>
+        <li><b>点一下书签</b>：装一次下面的“Ripeti 导入”，以后在 YouTube 视频页面上点它就行。</li>
+        <li><b>自己复制</b>：展开视频下方的简介，点“内容转文字”（英文界面叫 Show transcript，意大利语界面叫 Mostra trascrizione），把右侧文稿从头到尾选中、复制，粘贴到上面的框里。.srt 或 .vtt 字幕文件的内容也可以直接粘贴。</li>
+      </ul>
+      <p>每句的起止时间是按字幕估算出来的，前后可能差半秒左右，练习时可以微调。</p>
+      <p><b>不填字幕</b>也能练：视频会一直放，一句话说完时你点一下“这句说完了”，页面就在那里停下并记住这个位置。</p>
+      <p>在电脑上建好的练习，可以用“发到另一台设备”把切好的句子带到手机上。</p>
     </details>
     <div class="inline">
       <label for="mode">断句</label>
       <select id="mode">
-        <option value="auto">自动（有标点就合并成整句）</option>
-        <option value="1">每行字幕算一句</option>
-        <option value="2">每 2 行字幕算一句</option>
-        <option value="3">每 3 行字幕算一句</option>
+        <option value="auto">整句（按句号、问号切）</option>
+        <option value="short">短句（长句在逗号处再切开）</option>
+        <option value="1">每行字幕算一段</option>
+        <option value="2">每 2 行字幕算一段</option>
+        <option value="3">每 3 行字幕算一段</option>
       </select>
     </div>
     <p id="formErr" class="err" role="alert" hidden></p>
     <button type="submit" class="primary" id="startBtn">开始练习</button>
   </form>
+
+  <section class="grab" id="grabBox">
+    <h2>在电脑上点一下，自动按句子切好</h2>
+    <ol>
+      <li>把这个按钮拖到浏览器的书签栏：<a id="grabLink" class="grab-link" href="#">Ripeti 导入</a>　书签栏没显示的话，按 Ctrl+Shift+B。</li>
+      <li>在 YouTube 上打开想练的视频，点一下书签栏里的“Ripeti 导入”。</li>
+      <li>这个视频的文稿会带到这里，按句子切好，可以直接开始练。</li>
+    </ol>
+    <p class="muted">只对带字幕的视频有效，自动生成的字幕也算。这个书签只读取 YouTube 页面上“内容转文字”里显示的文字。手机浏览器装不了它：在电脑上导入之后，用“发到另一台设备”把句子带到手机。</p>
+  </section>
 
   <section class="mine">
     <h2>我的练习</h2>
@@ -331,10 +350,11 @@ body.hide-text .rowb .tx[lang]{filter:blur(6px)}
         <div class="r" id="resegRow" hidden>
           <label for="reseg" class="muted">整个视频重新断句</label>
           <select id="reseg">
-            <option value="auto">自动（有标点就合并成整句）</option>
-            <option value="1">每行字幕算一句</option>
-            <option value="2">每 2 行字幕算一句</option>
-            <option value="3">每 3 行字幕算一句</option>
+            <option value="auto">整句（按句号、问号切）</option>
+            <option value="short">短句（长句在逗号处再切开）</option>
+            <option value="1">每行字幕算一段</option>
+            <option value="2">每 2 行字幕算一段</option>
+            <option value="3">每 3 行字幕算一段</option>
           </select>
         </div>
         <div class="r" id="resegConfirm" hidden>
@@ -348,7 +368,7 @@ body.hide-text .rowb .tx[lang]{filter:blur(6px)}
   </div>
 
   <aside class="list">
-    <h2 id="lessonTitle"></h2>
+    <div class="list-head"><h2 id="lessonTitle"></h2><span id="tally" class="tally num" hidden></span></div>
     <ol id="segList"></ol>
   </aside>
 </main>
@@ -433,7 +453,6 @@ function parseLink(input) {
 const TS = '(?:\\d{1,2}:)?\\d{1,2}:\\d{2}(?:[.,]\\d{1,3})?';
 const RE_ARROW = new RegExp('(' + TS + ')\\s*-->\\s*(' + TS + ')');
 const RE_LINE = new RegExp('^\\s*[\\[(]?(' + TS + ')[\\])]?\\s*[-–—|:]?\\s*(.*)$');
-const SENT_END = /[.!?…。！？]["'»”’)\]]*$/;
 const NOISE = /^\s*(?:\[[^\]]*\]|\([^)]*\)|（[^）]*）|[♪♫\s]+)\s*$/;
 
 function parseClock(s) { let t = 0; for (const p of s.replace(',', '.').split(':')) t = t * 60 + parseFloat(p); return t; }
@@ -441,6 +460,18 @@ function cleanText(t) {
   return t.replace(/<[^>]+>/g, '').replace(/\{\\[^}]*\}/g, '')
     .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
     .replace(/^\s*(?:>>+|-\s)\s*/, '').replace(/\s+/g, ' ').trim();
+}
+
+/* YouTube 文稿里，每个时间下面还藏着一行给读屏软件念的“8秒钟”“1 minute, 5 seconds”，复制时会一起带出来。
+   判断办法：这行很短，而且里面的数字正好就是上面那个时间。 */
+function isSpokenTime(line, clockStr) {
+  const t = line.trim();
+  if (!t || t.length > 40) return false;
+  const nums = (t.match(/\d+/g) || []).map(Number);
+  if (!nums.length || t.replace(/\d+/g, '').replace(/[\s,，、.]/g, '').length > 24) return false;
+  const nz = a => { const f = a.filter(x => x > 0); return f.length ? f : [0]; };
+  const a = nz(nums), b = nz(clockStr.replace(/[.,]\d+$/, '').split(':').map(Number));
+  return a.length === b.length && a.every((x, i) => x === b[i]);
 }
 
 /* 认三种写法：SRT / VTT（带 -->）、YouTube 文稿面板（一行时间一行字）、“0:12 文字”同一行 */
@@ -474,8 +505,12 @@ function parseTranscript(src) {
     let c = null; const raw = [];
     for (const line of lines) {
       const m = line.match(RE_LINE);
-      if (m) { c = { start: parseClock(m[1]), parts: m[2].trim() ? [m[2]] : [] }; raw.push(c); }
-      else if (c && line.trim()) c.parts.push(line);
+      if (m) { c = { start: parseClock(m[1]), clock: m[1], fresh: true, parts: m[2].trim() ? [m[2]] : [] }; raw.push(c); }
+      else if (c && line.trim()) {
+        const spoken = c.fresh && isSpokenTime(line, c.clock);
+        c.fresh = false;
+        if (!spoken) c.parts.push(line);
+      }
     }
     out = raw.map(q => ({ start: q.start, end: null, text: cleanText(q.parts.join(' ')) }));
   }
@@ -487,19 +522,126 @@ function parseTranscript(src) {
   return { cues: out, coarse: !hasEnds && out.every(q => Number.isInteger(q.start)) };
 }
 
+const ABBR = new Set(['sig', 'dott', 'dr', 'prof', 'ing', 'avv', 'mr', 'mrs', 'ms', 'st', 'vs', 'art', 'pag', 'n']);
+
+/* 按句号、问号、感叹号切成整句。字幕的一行里常常有好几句，句子也常常跨行，
+   所以先把字幕连成一整段，再按每个字符大概在什么时候说出来，估出每句的起止时间。
+   文字里没什么标点（老式自动字幕）就返回 null，改按字幕行来切。 */
+function sentenceSegs(cues, coarse, brief) {
+  const maxDur = brief ? 6 : 10, maxLen = brief ? 100 : 170;   // 一句超过这么长，就在逗号处再切开
+  const bias = coarse ? 0.5 : 0;                // 只到整秒的时间是向下取整的，平均晚半秒
+  const spans = [];                             // 每行字幕：在整段里的位置 o、长度 n、开始时间 s、说完用时 d
+  const stops = new Set();                      // 必须断开的位置：音效行，或者中间隔了很久没人说话
+  // 先量一下这个视频大致每秒说多少个字符，用来判断一行字幕后面是不是跟着一段没人说话的空白
+  const rates = [];
+  cues.forEach((c, i) => {
+    const gap = cues[i + 1] ? cues[i + 1].start - c.start : 0;
+    if (c.text.length >= 15 && gap > 0.5) rates.push(c.text.length / gap);
+  });
+  rates.sort((a, b) => a - b);
+  const rate = clamp(rates.length ? rates[rates.length >> 1] : 14, 8, 24);
+  let full = '';
+  for (let i = 0; i < cues.length; i++) {
+    const c = cues[i], next = cues[i + 1];
+    if (!c.text) { if (full) stops.add(full.length); continue; }
+    const s = c.start + bias, natural = Math.max(0.5, c.text.length / rate);
+    let d = natural * 1.15;
+    if (next) { const gap = next.start + bias - s; if (gap <= natural * 1.6 + 0.8) d = Math.max(0.3, gap); }
+    if (c.end != null) d = Math.min(d, Math.max(0.3, c.end - s));
+    if (full) full += ' ';
+    spans.push({ o: full.length, n: c.text.length, s, d });
+    full += c.text;
+    if (next && next.start + bias - (s + d) > 1.5) stops.add(full.length);
+  }
+  if (!spans.length) return null;
+  const timeAt = x => {
+    let lo = 0, hi = spans.length - 1;
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (spans[mid].o <= x) lo = mid; else hi = mid - 1; }
+    const p = spans[lo];
+    return p.s + clamp((x - p.o) / p.n, 0, 1) * p.d;
+  };
+
+  // 找句子结尾
+  const ends = [];
+  const re = /([.!?…。！？]+["'»”’)\]]*)(\s+|$)/g;
+  let m, marks = 0;
+  while ((m = re.exec(full))) {
+    const end = m.index + m[1].length;
+    if (m[1][0] === '.') {
+      const after = full.slice(end + m[2].length, end + m[2].length + 4);
+      if (after && !/^["'«“‘(\[¿¡]*[A-ZÀ-ÖØ-Þ0-9]/.test(after)) continue;               // 后面跟着小写：多半是缩写或省略号
+      const word = full.slice(Math.max(0, m.index - 14), m.index).match(/([A-Za-zÀ-ÿ]+)$/);
+      if (word && (word[1].length === 1 || ABBR.has(word[1].toLowerCase()))) continue;  // Sig. Dott. A. 之类
+    }
+    marks++;
+    ends.push(end);
+  }
+  if (marks < 3 || marks < full.length / 400) return null;
+  for (const x of stops) ends.push(x);
+  ends.push(full.length);
+  const cut = Array.from(new Set(ends)).sort((a, b) => a - b);
+
+  let sents = [], prev = 0;
+  for (const end of cut) {
+    let a = prev;
+    while (a < end && /\s/.test(full[a])) a++;
+    if (end > a) sents.push({ a, b: end });
+    prev = end;
+  }
+  const dur = x => timeAt(x.b) - timeAt(x.a);
+
+  // 太长的句子在逗号处拆开
+  const splitLong = x => {
+    if (dur(x) <= maxDur && x.b - x.a <= maxLen) return [x];
+    const midT = (timeAt(x.a) + timeAt(x.b)) / 2;
+    const text = full.slice(x.a, x.b), comma = /[,;:，；：]\s+|\s[–—-]\s/g;
+    let best = -1, bestGap = Infinity, k;
+    while ((k = comma.exec(text))) {
+      const pos = x.a + k.index + k[0].length;
+      if (pos - x.a < 18 || x.b - pos < 18) continue;
+      const gap = Math.abs(timeAt(pos) - midT);
+      if (gap < bestGap) { bestGap = gap; best = pos; }
+    }
+    if (best < 0 && dur(x) > maxDur + 4) {      // 一个逗号都没有的超长句：在中间找个空格拆
+      const mid = Math.round((x.a + x.b) / 2);
+      for (let off = 0; off < (x.b - x.a) / 2 - 10; off++) {
+        if (full[mid + off] === ' ') { best = mid + off + 1; break; }
+        if (full[mid - off] === ' ') { best = mid - off + 1; break; }
+      }
+    }
+    if (best < 0) return [x];
+    return splitLong({ a: x.a, b: best }).concat(splitLong({ a: best, b: x.b }));
+  };
+  sents = sents.flatMap(splitLong);
+
+  // 太短的句子（“Bene.”“Come state?”）并到旁边
+  const short = x => dur(x) < 1.6 || x.b - x.a < 12;
+  const joinable = (p, x) => !stops.has(p.b) && timeAt(x.b) - timeAt(p.a) <= (brief ? 6 : 9);
+  const out = [];
+  for (const x of sents) {
+    const p = out[out.length - 1];
+    if (p && joinable(p, x) && (short(p) || (short(x) && dur(p) < 5))) p.b = x.b;
+    else out.push({ a: x.a, b: x.b });
+  }
+
+  const padS = coarse ? 0.35 : 0.12, padE = coarse ? 0.5 : 0.25;
+  return out.map(x => {
+    const s = Math.max(0, timeAt(x.a) - padS);
+    const e = Math.max(s + 0.6, timeAt(x.b) + padE);
+    return { s: r2(s), e: r2(e), t: full.slice(x.a, x.b).replace(/\s+/g, ' ').trim() };
+  });
+}
+
 function buildSegs(cues, coarse, mode) {
-  const real = cues.filter(c => c.text);
-  const bySentence = mode === 'auto' && real.filter(c => SENT_END.test(c.text)).length >= real.length * 0.2;
+  if (mode === 'auto' || mode === 'short') { const bySentence = sentenceSegs(cues, coarse, mode === 'short'); if (bySentence) return bySentence; }
   const n = mode === '2' ? 2 : mode === '3' ? 3 : 1;
   const groups = [];
-  let a = -1;                                   // 当前这一句从第几行字幕开始，-1 表示还没开始
+  let a = -1;                                   // 当前这一段从第几行字幕开始，-1 表示还没开始
   const close = b => { if (a >= 0 && b >= a) groups.push([a, b]); a = -1; };
   for (let i = 0; i < cues.length; i++) {
-    const c = cues[i];
-    if (!c.text) { close(i - 1); continue; }
+    if (!cues[i].text) { close(i - 1); continue; }
     if (a < 0) a = i;
-    else if (bySentence ? c.start - cues[a].start > 12 : i - a >= n) { close(i - 1); a = i; }
-    if (bySentence && SENT_END.test(c.text)) close(i);
+    else if (i - a >= n) { close(i - 1); a = i; }
   }
   close(cues.length - 1);
   return groups.map(([a, b]) => {
@@ -561,6 +703,14 @@ async function unpackLesson(code) {
   let bytes = b64.dec(code.slice(2));
   if (code[1] === '1') bytes = await through(bytes, new DecompressionStream('deflate-raw'));
   const d = JSON.parse(new TextDecoder().decode(bytes));
+  if (code[0] === 'T') {                        // “Ripeti 导入”书签从 YouTube 页面带过来的文稿
+    if (!d || !/^[\w-]{11}$/.test(d.i) || typeof d.x !== 'string') throw new Error('bad');
+    const parsed = parseTranscript(d.x.slice(0, 3000000));
+    if (!parsed) throw new Error('empty');
+    const fresh = makeLesson(d.i, parsed, 'auto', 0);
+    fresh.title = String(d.n || '').slice(0, 300);
+    return fresh;
+  }
   if (!d || !/^[\w-]{11}$/.test(d.i) || !Array.isArray(d.s)) throw new Error('bad');
   const l = { id: d.i, title: String(d.n || '').slice(0, 300), created: Date.now(), updated: Date.now(), manual: !!d.m, segs: [], nextId: 1, pos: 0 };
   for (const g of d.s) {
@@ -571,6 +721,54 @@ async function unpackLesson(code) {
     l.segs.push(seg);
   }
   return l;
+}
+
+/* ---------- “Ripeti 导入”书签 ----------
+   下面这个函数不在本页面运行。它会被做成一个书签，由你在 YouTube 视频页面上点击时运行：
+   只读取 YouTube 页面上“内容转文字”面板里已经显示出来的文字，然后带着这些文字打开本页面。 */
+function grabber(BASE) {
+  (async function () {
+    var v = new URLSearchParams(location.search).get('v');
+    if (!/(^|\.)youtube\.com$/.test(location.hostname) || !v) { alert('Ripeti：请先打开一个 YouTube 视频的播放页面，再点这个书签。'); return; }
+    var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var read = function () {
+      var out = [];
+      document.querySelectorAll('transcript-segment-view-model').forEach(function (n) {
+        var ts = n.querySelector('[class*="Timestamp"]:not([class*="A11y"])'), tx = n.querySelector('[role="text"]') || n.querySelector('span');
+        if (ts && tx && tx.textContent.trim()) out.push(ts.textContent.trim() + '\n' + tx.textContent.trim());
+      });
+      if (!out.length) document.querySelectorAll('ytd-transcript-segment-renderer').forEach(function (n) {
+        var ts = n.querySelector('.segment-timestamp'), tx = n.querySelector('.segment-text');
+        if (ts && tx && tx.textContent.trim()) out.push(ts.textContent.trim() + '\n' + tx.textContent.trim());
+      });
+      return out;
+    };
+    var lines = read(), clicked = false;
+    for (var i = 0; i < 60 && !lines.length; i++) {
+      if (!clicked) {
+        var b = document.querySelector('ytd-video-description-transcript-section-renderer button');
+        if (b) { b.click(); clicked = true; }
+      }
+      await sleep(250);
+      lines = read();
+    }
+    if (lines.length && clicked) { await sleep(700); lines = read(); }
+    if (!lines.length) { alert('Ripeti：没能读到这个视频的文稿。可能这个视频没有字幕；也可以先在视频简介里手动点开“内容转文字”，再点一次这个书签。'); return; }
+    var title = document.title.replace(/^\(\d+\)\s*/, '').replace(/\s*-\s*YouTube\s*$/, '');
+    var bytes = new TextEncoder().encode(JSON.stringify({ i: v, n: title, x: lines.join('\n') }));
+    var tag = 'T0';
+    try {
+      if (window.CompressionStream) {
+        bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+        tag = 'T1';
+      }
+    } catch (e) {}
+    var s = '';
+    for (var j = 0; j < bytes.length; j += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(j, j + 0x8000));
+    var url = BASE + '#' + tag + btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    try { var p = document.querySelector('#movie_player'); if (p && p.pauseVideo) p.pauseVideo(); } catch (e) {}
+    if (!window.open(url, '_blank')) location.href = url;
+  })();
 }
 
 /* ---------- 状态 ---------- */
@@ -1141,7 +1339,7 @@ function render() {
   $('doneBtn').textContent = seg && seg.d ? '✓ 过关了' : '过关';
   $('prevBtn').disabled = cur <= 0;
   const atEnd = cur >= n - 1;
-  $('nextBtn').textContent = atEnd && lesson.manual ? '听新的一句 ›' : '下一句 ›';
+  $('nextBtn').textContent = atEnd && lesson.manual ? '新的一句 ›' : '下一句 ›';
   $('nextBtn').disabled = atEnd && !lesson.manual;
 
   if (state !== 'explore') {
@@ -1236,7 +1434,7 @@ function submitNew(ev) {
   ev.preventDefault();
   formError('');
   const urlText = $('url').value.trim(), txText = $('tx').value.trim();
-  const code = (urlText + '\n' + txText).match(/#(L[01][\w-]{8,})/);
+  const code = (urlText + '\n' + txText).match(/#([LT][01][\w-]{8,})/);
   if (code) { location.hash = code[1]; return; }
   const link = parseLink(urlText);
   if (!link) { formError(urlText ? '认不出这是哪个 YouTube 视频。请粘贴完整的视频链接，比如 https://www.youtube.com/watch?v=…' : '先贴一个 YouTube 视频链接。'); $('url').focus(); return; }
@@ -1301,11 +1499,15 @@ async function openLesson(id) {
 async function route() {
   let h = location.hash.slice(1);
   try { h = decodeURIComponent(h); } catch (e) {}
-  if (/^L[01][\w-]+$/.test(h)) {
-    let l = null;
-    try { l = await unpackLesson(h); } catch (e) {}
+  if (/^[LT][01][\w-]+$/.test(h)) {
+    let l = null, why = '';
+    try { l = await unpackLesson(h); } catch (e) { why = e && e.message; }
     history.replaceState(null, '', location.pathname + location.search);
-    if (!l || !l.id) { closeLesson(); showHome(); toast('这个链接不完整，可能在发送时被截断了。'); return; }
+    if (!l || !l.id) {
+      closeLesson(); showHome();
+      toast(why === 'empty' ? '带过来的文稿里没有可用的句子。' : '这个链接不完整，可能在发送时被截断了。');
+      return;
+    }
     if (db.lessons[l.id]) { pendingImport = l; closeLesson(); showHome(); return; }
     db.lessons[l.id] = l; flushDb();
     toast('练习已经带过来了。');
@@ -1369,6 +1571,9 @@ document.addEventListener('touchend', unlockAudio, true);
 function wire() {
   $('newForm').addEventListener('submit', submitNew);
   $('url').addEventListener('input', () => { overwriteArmed = ''; });
+  const gl = $('grabLink');
+  gl.href = 'javascript:' + encodeURIComponent('(' + grabber.toString() + ')(' + JSON.stringify(location.origin + location.pathname) + ')');
+  gl.addEventListener('click', e => { e.preventDefault(); toast('把这个按钮拖到书签栏里用，在这里点没有效果。'); });
   $('backBtn').onclick = () => { location.hash = ''; };
   $('brand').onclick = e => { e.preventDefault(); location.hash = ''; };
   $('lessonList').addEventListener('click', e => {
