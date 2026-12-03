@@ -100,6 +100,15 @@ button:disabled{cursor:default}
 .player-msg{position:absolute;inset:0;z-index:1;display:grid;place-content:center;justify-items:center;gap:12px;padding:20px;text-align:center;color:#E3ECEA;background:#0D1413}
 .player-msg button{border:1px solid #56C5B1;background:transparent;color:#56C5B1;border-radius:8px;padding:8px 16px}
 .hint{margin:0;padding-top:10px;padding-bottom:10px;background:var(--note-bg);font-size:.9375rem}
+.need{display:grid;gap:8px;padding-top:12px;padding-bottom:12px;background:var(--note-bg);font-size:.9375rem}
+.need p{margin:0}
+.need ol{margin:0;padding-left:1.4em;display:grid;gap:6px}
+.need summary{cursor:pointer}
+.need details p{margin:6px 0}
+.need textarea{display:block;width:100%;margin-bottom:8px;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 10px;font-size:.875rem}
+.need-no{justify-self:start;border-color:transparent;padding-left:0;color:var(--muted);text-decoration:underline}
+.need-phone{display:none}
+@media (pointer:coarse){.need-steps{display:none}.need-phone{display:block}}
 .card{display:grid;gap:10px}
 .meta{display:flex;align-items:center;gap:14px;font-size:.8125rem;color:var(--muted);min-height:28px}
 .meta .peek{margin-left:auto;min-height:28px;padding:2px 10px;font-size:.8125rem}
@@ -188,6 +197,7 @@ body.hide-text .rowb .tx[lang]{filter:blur(6px)}
   .pad{padding-left:0;padding-right:0}
   .player{border-radius:10px;max-width:calc(46vh * 16 / 9);margin:0 auto}
   .hint{padding:10px 14px;border-radius:8px}
+  .need{padding:12px 14px;border-radius:8px}
   .sentence{font-size:1.625rem}
   .list{position:sticky;top:74px;max-height:calc(100vh - 96px);overflow:auto;padding:0 4px 0 0;border-top:0}
   .list-head{position:sticky;top:0;background:var(--bg);padding:0 0 8px;z-index:1}
@@ -251,7 +261,7 @@ body.hide-text .rowb .tx[lang]{filter:blur(6px)}
   <section class="grab" id="grabBox">
     <h2>在电脑上点一下，自动按句子切好</h2>
     <ol>
-      <li>把这个按钮拖到浏览器的书签栏：<a id="grabLink" class="grab-link" href="#">Ripeti 导入</a>　书签栏没显示的话，按 Ctrl+Shift+B。</li>
+      <li>把这个按钮拖到浏览器的书签栏：<a id="grabLink" class="grab-link" data-grab href="#">Ripeti 导入</a>　书签栏没显示的话，按 Ctrl+Shift+B。</li>
       <li>在 YouTube 上打开想练的视频，点一下书签栏里的“Ripeti 导入”。</li>
       <li>这个视频的文稿会带到这里，按句子切好，可以直接开始练。</li>
     </ol>
@@ -273,6 +283,23 @@ body.hide-text .rowb .tx[lang]{filter:blur(6px)}
   <div class="stage">
     <div class="player" id="playerBox"><div id="playerMsg" class="player-msg"></div></div>
     <p id="hint" class="hint pad" role="status" hidden></p>
+
+    <section class="need pad" id="needBox" hidden>
+      <p><b>这个练习没有字幕，所以每句都要你自己点“这句说完了”。</b>把这个视频的文稿带过来，页面就能自动按句子停：</p>
+      <ol class="need-steps">
+        <li><a id="needLink" href="#" target="_blank" rel="noopener">在新标签页打开这个视频的 YouTube 页面</a>。</li>
+        <li>在那个页面上，点书签栏里的“Ripeti 导入”。还没装的话，先把这个按钮拖到书签栏：<a class="grab-link" data-grab href="#">Ripeti 导入</a></li>
+      </ol>
+      <details class="need-steps">
+        <summary>不装书签，手动复制文稿</summary>
+        <p>在 YouTube 页面展开视频简介，点“内容转文字”（英文界面叫 Show transcript）。用鼠标从文稿第一行拖选到最后一行，复制，粘贴到下面的框里。</p>
+        <textarea id="needTx" rows="3" spellcheck="false" placeholder="把文稿粘贴到这里"></textarea>
+        <p id="needErr" class="err" role="alert" hidden></p>
+        <button type="button" class="ghost" id="needGo">用这份文稿自动断句</button>
+      </details>
+      <p class="need-phone">这一步要在电脑上做。在电脑上导入之后，点“发到另一台设备”，把切好的句子带到手机上。</p>
+      <button type="button" class="ghost need-no" id="needNo">我就手动断句，不用提醒</button>
+    </section>
 
     <section class="card pad">
       <div class="meta">
@@ -405,25 +432,72 @@ const clock = t => {
   return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0');
 };
 
-/* ---------- 保存 ---------- */
-const KEY = 'ripeti.v1';
+/* ---------- 保存 ----------
+   每个练习单独存一条，而且只写真正改过的那一条。这样同时开着两个标签页时
+   （比如一个在练，另一个刚从 YouTube 导入了新练习），谁也不会把对方的数据盖掉。 */
+const LKEY = 'ripeti.L.', SKEY = 'ripeti.settings', GKEY = 'ripeti.gone', OLDKEY = 'ripeti.v1';
 const DEFAULTS = { rate: 1, autoCompare: true, autoRec: false, autoNext: false, hideText: false };
-let db = { lessons: {}, settings: {} };
-let storageOk = true, saveTimer = 0;
-function loadDb() {
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) { const d = JSON.parse(raw); if (d && typeof d === 'object') db = d; }
-  } catch (e) { storageOk = false; }
-  if (!db.lessons || typeof db.lessons !== 'object') db.lessons = {};
-  db.settings = Object.assign({}, DEFAULTS, db.settings);
+let db = { lessons: {}, settings: Object.assign({}, DEFAULTS) };
+let storageOk = true, saveTimer = 0, settingsDirty = false, haveSettings = false;
+const dirty = new Set();
+const okId = id => /^[\w-]{11}$/.test(id);
+const readJson = k => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } };
+function writeKey(k, v) {
+  try { localStorage.setItem(k, v); return true; }
+  catch (e) { if (storageOk) { storageOk = false; toast('这个浏览器现在存不了进度（可能开着无痕模式）。'); } return false; }
 }
 function flushDb() {
   clearTimeout(saveTimer); saveTimer = 0;
-  try { localStorage.setItem(KEY, JSON.stringify(db)); }
-  catch (e) { if (storageOk) { storageOk = false; toast('这个浏览器现在存不了进度（可能开着无痕模式）。'); } }
+  for (const id of dirty) { const l = db.lessons[id]; if (l) writeKey(LKEY + id, JSON.stringify(l)); }
+  dirty.clear();
+  if (settingsDirty) { settingsDirty = false; writeKey(SKEY, JSON.stringify(db.settings)); }
 }
-function saveDb() { if (!saveTimer) saveTimer = setTimeout(flushDb, 250); }
+const saveSoon = () => { if (!saveTimer) saveTimer = setTimeout(flushDb, 250); };
+function saveLesson(l) { if (l) { dirty.add(l.id); saveSoon(); } }
+function saveSettings() { settingsDirty = true; saveSoon(); }
+function putLesson(l) { db.lessons[l.id] = l; dirty.add(l.id); flushDb(); }
+function removeLesson(id) {
+  delete db.lessons[id]; dirty.delete(id);
+  try {
+    localStorage.removeItem(LKEY + id);
+    const gone = readJson(GKEY) || {};                  // 记下删除时间，免得旧标签页又把它写回来
+    for (const k in gone) if (Date.now() - gone[k] > 7 * 864e5) delete gone[k];
+    gone[id] = Date.now();
+    localStorage.setItem(GKEY, JSON.stringify(gone));
+  } catch (e) {}
+}
+// 同一个视频有两份练习时留哪份：后建的那份；同一份的两个版本，留后改的
+const newer = (a, b) => (a.created || 0) !== (b.created || 0) ? (a.created || 0) > (b.created || 0) : (a.updated || 0) > (b.updated || 0);
+// 旧版把所有练习存在同一个键里，每次都整个重写。把里面的东西并进来，然后删掉那个键。
+function absorbOld() {
+  const d = readJson(OLDKEY);
+  if (!d) return false;
+  const gone = readJson(GKEY) || {};
+  let changed = false;
+  for (const id in (d.lessons || {})) {
+    const l = d.lessons[id], mine = db.lessons[id];
+    if (!l || !okId(id) || l.id !== id || !Array.isArray(l.segs)) continue;
+    if (gone[id] && (l.created || 0) <= gone[id]) continue;
+    if (!mine || newer(l, mine)) { db.lessons[id] = l; dirty.add(id); changed = true; }
+  }
+  if (d.settings && !haveSettings) { db.settings = Object.assign({}, DEFAULTS, d.settings); settingsDirty = haveSettings = true; }
+  flushDb();
+  try { localStorage.removeItem(OLDKEY); } catch (e) {}
+  return changed;
+}
+function loadDb() {
+  try {
+    const s = readJson(SKEY);
+    if (s) { db.settings = Object.assign({}, DEFAULTS, s); haveSettings = true; }
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || !k.startsWith(LKEY)) continue;
+      const l = readJson(k);
+      if (l && okId(l.id) && Array.isArray(l.segs)) db.lessons[l.id] = l;
+    }
+  } catch (e) { storageOk = false; }
+  absorbOld();
+}
 
 /* ---------- 读链接和字幕 ---------- */
 function parseLink(input) {
@@ -459,7 +533,29 @@ function parseClock(s) { let t = 0; for (const p of s.replace(',', '.').split(':
 function cleanText(t) {
   return t.replace(/<[^>]+>/g, '').replace(/\{\\[^}]*\}/g, '')
     .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .replace(/\[[^\]\n]{1,40}\]/g, ' ')                 // 句子中间的 [musica] [risate] 这类音效标记
     .replace(/^\s*(?:>>+|-\s)\s*/, '').replace(/\s+/g, ' ').trim();
+}
+
+/* 从 YouTube 新版文稿面板手动复制出来的每一行是粘在一起的：“0:02” + “2 seconds” + 正文，
+   变成“0:022 secondsE poi…”。这里把中间那段念出来的时间去掉，前提是里面的数字正好对得上。 */
+const SPOKEN_UNITS = ['hours', 'hour', 'minutes', 'minute', 'seconds', 'second', '小时', '分钟', '秒钟', '秒', '分',
+  'ore', 'ora', 'minuti', 'minuto', 'secondi', 'secondo', 'horas', 'hora', 'minutos', 'segundos', 'segundo',
+  'heures', 'heure', 'secondes', 'seconde', 'stunden', 'stunde', 'minuten', 'sekunden', 'sekunde', '時間', '시간', '분', '초'];
+function stripSpoken(rest, clockStr) {
+  const want = clockStr.replace(/[.,]\d+$/, '').split(':').map(Number).filter(x => x > 0);
+  if (!want.length) want.push(0);
+  let s = rest;
+  for (const n of want) {
+    const m = s.match(/^[\s,，、]*(?:(?:e|and|y|et|und)\s+(?=\d))?(\d+)\s*/i);
+    if (!m || Number(m[1]) !== n) return rest;
+    s = s.slice(m[0].length);
+    const low = s.toLowerCase();
+    const units = SPOKEN_UNITS.filter(u => low.startsWith(u)).sort((a, b) => a.length - b.length);
+    if (!units.length) return rest;
+    s = s.slice((n === 1 ? units[0] : units[units.length - 1]).length);   // “1 second” 取短的，别把正文开头的 s 吃掉
+  }
+  return s;
 }
 
 /* YouTube 文稿里，每个时间下面还藏着一行给读屏软件念的“8秒钟”“1 minute, 5 seconds”，复制时会一起带出来。
@@ -495,7 +591,9 @@ function parseTranscript(src) {
     let prevLast = null;   // 自动字幕的 VTT 每条都会重复上一行，这里去掉重复
     for (const q of raw) {
       if (!(q.end - q.start >= 0.05)) continue;
-      const parts = q.parts.map(cleanText).filter(Boolean);
+      const cleaned = q.parts.map(cleanText);
+      if (q.parts.length && cleaned.every(x => !x || NOISE.test(x))) { out.push({ start: q.start, end: q.end, text: '' }); continue; }
+      const parts = cleaned.filter(Boolean);
       while (parts.length && parts[0] === prevLast) parts.shift();
       if (!parts.length) continue;
       prevLast = parts[parts.length - 1];
@@ -505,7 +603,11 @@ function parseTranscript(src) {
     let c = null; const raw = [];
     for (const line of lines) {
       const m = line.match(RE_LINE);
-      if (m) { c = { start: parseClock(m[1]), clock: m[1], fresh: true, parts: m[2].trim() ? [m[2]] : [] }; raw.push(c); }
+      if (m) {
+        const rest = stripSpoken(m[2], m[1]);
+        c = { start: parseClock(m[1]), clock: m[1], fresh: rest === m[2], parts: rest.trim() ? [rest] : [] };
+        raw.push(c);
+      }
       else if (c && line.trim()) {
         const spoken = c.fresh && isSpokenTime(line, c.clock);
         c.fresh = false;
@@ -539,14 +641,15 @@ function sentenceSegs(cues, coarse, brief) {
     if (c.text.length >= 15 && gap > 0.5) rates.push(c.text.length / gap);
   });
   rates.sort((a, b) => a - b);
-  const rate = clamp(rates.length ? rates[rates.length >> 1] : 14, 8, 24);
+  // 用偏快的那部分行来代表语速：算出来偏慢的行，多半是说完之后还停了一会儿
+  const rate = clamp(rates.length ? rates[Math.floor(rates.length * 0.7)] : 14, 9, 24);
   let full = '';
   for (let i = 0; i < cues.length; i++) {
     const c = cues[i], next = cues[i + 1];
     if (!c.text) { if (full) stops.add(full.length); continue; }
     const s = c.start + bias, natural = Math.max(0.5, c.text.length / rate);
-    let d = natural * 1.15;
-    if (next) { const gap = next.start + bias - s; if (gap <= natural * 1.6 + 0.8) d = Math.max(0.3, gap); }
+    let d = natural * 1.2;
+    if (next) { const gap = next.start + bias - s; if (gap <= natural * 1.5 + 0.6) d = Math.max(0.3, gap); }
     if (c.end != null) d = Math.min(d, Math.max(0.3, c.end - s));
     if (full) full += ' ';
     spans.push({ o: full.length, n: c.text.length, s, d });
@@ -795,7 +898,7 @@ function dropTake(lid, sid) {
 function dropLessonTakes(lid) {
   for (const k of Array.from(takes.keys())) if (k.startsWith(lid + ':')) dropTake(lid, k.slice(lid.length + 1));
 }
-function touch() { if (lesson) { lesson.updated = Date.now(); saveDb(); } }
+function touch() { if (lesson) { lesson.updated = Date.now(); saveLesson(lesson); } }
 
 /* ---------- 提示 ---------- */
 let toastTimer = 0, hintKind = null;
@@ -884,7 +987,7 @@ function playerError(code) {
 function grabTitle() {
   try {
     const d = player.getVideoData && player.getVideoData();
-    if (d && d.title && lesson && !lesson.title) { lesson.title = d.title; saveDb(); $('lessonTitle').textContent = d.title; }
+    if (d && d.title && lesson && !lesson.title) { lesson.title = d.title; saveLesson(lesson); $('lessonTitle').textContent = d.title; }
   } catch (e) {}
 }
 function pState() { try { return player.getPlayerState(); } catch (e) { return -1; } }
@@ -1307,6 +1410,9 @@ function render() {
   $('exploreBox').hidden = !exploring;
   $('startBox').hidden = !empty;
   $('adjust').hidden = exploring || empty;
+  const need = !!lesson.manual && !lesson.noAsk;
+  $('needBox').hidden = !need;
+  if (need) $('needLink').href = 'https://www.youtube.com/watch?v=' + lesson.id;
   $('resegRow').hidden = !lesson.raw;
   if (lesson.raw && $('resegConfirm').hidden) $('reseg').value = lesson.mode || 'auto';
 
@@ -1453,9 +1559,9 @@ function submitNew(ev) {
   if (!existing || parsed) {
     if (lesson && lesson.id === link.id) closeLesson();
     dropLessonTakes(link.id);   // 句子重新编号了，旧录音不能再对上号
-    db.lessons[link.id] = makeLesson(link.id, parsed, $('mode').value, link.at);
-    if (existing && existing.title) db.lessons[link.id].title = existing.title;
-    flushDb();
+    const fresh = makeLesson(link.id, parsed, $('mode').value, link.at);
+    if (existing && existing.title) fresh.title = existing.title;
+    putLesson(fresh);
   }
   $('url').value = ''; $('tx').value = '';
   go('#p=' + link.id);
@@ -1463,6 +1569,35 @@ function submitNew(ev) {
 
 /* ---------- 进出练习、路由 ---------- */
 function go(hash) { if (location.hash === hash) route(); else location.hash = hash; }
+
+/* 给当前这个没有字幕的练习补上文稿：按文稿重新切句，原来手动断的几句不要了 */
+function adoptTranscript(text) {
+  if (!lesson) return false;
+  const parsed = parseTranscript(text);
+  if (!parsed || parsed.cues.filter(c => c.text).length < 3) return false;
+  const id = lesson.id, title = lesson.title;
+  closeLesson();
+  dropLessonTakes(id);
+  const fresh = makeLesson(id, parsed, 'auto', 0);
+  fresh.title = title || '';
+  putLesson(fresh);
+  openLesson(id);
+  toast('已按文稿切成 ' + fresh.segs.length + ' 句。');
+  return true;
+}
+
+/* 保存的数据被别的标签页改了之后，让这个标签页显示的内容跟上 */
+function refresh() {
+  if (!lesson) { if (!$('home').hidden) renderHome(); return; }
+  const id = lesson.id, now = db.lessons[id];
+  if (now === lesson) return;
+  if (!now) { closeLesson(); go(''); return; }
+  if (now.created !== lesson.created) { closeLesson(); openLesson(id); return; }   // 这个视频被重建了，比如刚导入了文稿
+  lesson = now;
+  cur = clamp(cur, 0, Math.max(0, lesson.segs.length - 1));
+  $('lessonTitle').textContent = lesson.title || 'YouTube 视频 ' + id;
+  renderList(); render();
+}
 function closeLesson() {
   if (!lesson) return;
   interrupt();
@@ -1508,9 +1643,16 @@ async function route() {
       toast(why === 'empty' ? '带过来的文稿里没有可用的句子。' : '这个链接不完整，可能在发送时被截断了。');
       return;
     }
-    if (db.lessons[l.id]) { pendingImport = l; closeLesson(); showHome(); return; }
-    db.lessons[l.id] = l; flushDb();
-    toast('练习已经带过来了。');
+    const old = db.lessons[l.id];
+    // 原来那份有字幕文字或过关记录，就先问一声；原来只是手动断的几句，直接换成新的
+    if (old && old.segs.some(g => g.t || g.d)) { pendingImport = l; closeLesson(); showHome(); return; }
+    if (old) {
+      if (lesson && lesson.id === l.id) closeLesson();
+      dropLessonTakes(l.id);
+      if (!l.title) l.title = old.title || '';
+    }
+    putLesson(l);
+    toast(h[0] === 'T' ? '文稿带过来了，已切成 ' + l.segs.length + ' 句。' : '练习已经带过来了。');
     go('#p=' + l.id);
     return;
   }
@@ -1571,9 +1713,41 @@ document.addEventListener('touchend', unlockAudio, true);
 function wire() {
   $('newForm').addEventListener('submit', submitNew);
   $('url').addEventListener('input', () => { overwriteArmed = ''; });
-  const gl = $('grabLink');
-  gl.href = 'javascript:' + encodeURIComponent('(' + grabber.toString() + ')(' + JSON.stringify(location.origin + location.pathname) + ')');
-  gl.addEventListener('click', e => { e.preventDefault(); toast('把这个按钮拖到书签栏里用，在这里点没有效果。'); });
+  const bookmarklet = 'javascript:' + encodeURIComponent('(' + grabber.toString() + ')(' + JSON.stringify(location.origin + location.pathname) + ')');
+  document.querySelectorAll('[data-grab]').forEach(a => {
+    a.href = bookmarklet;
+    a.addEventListener('click', e => { e.preventDefault(); toast('把这个按钮拖到书签栏里用，在这里点没有效果。'); });
+  });
+  $('needGo').onclick = () => {
+    const ok = adoptTranscript($('needTx').value);
+    $('needErr').hidden = ok;
+    if (ok) $('needTx').value = '';
+    else $('needErr').textContent = '这段文字里没认出带时间的文稿。请确认复制的内容里有 0:12 这样的时间。';
+  };
+  $('needNo').onclick = () => { if (lesson) { lesson.noAsk = true; touch(); render(); } };
+  // 在没有字幕的练习页上直接按 Ctrl+V：粘贴进来的要是文稿，就用它自动断句
+  document.addEventListener('paste', e => {
+    if (!lesson || !lesson.manual) return;
+    const a = document.activeElement, tag = a && a.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    const text = e.clipboardData && e.clipboardData.getData('text');
+    if (text && adoptTranscript(text)) e.preventDefault();
+  });
+  // 别的标签页改了保存的数据（比如刚从 YouTube 导入了这个视频），这边跟着更新
+  window.addEventListener('storage', e => {
+    if (!e.key) return;
+    if (e.key === OLDKEY) { if (e.newValue && absorbOld()) refresh(); return; }
+    if (e.key === SKEY) {
+      const s = readJson(SKEY);
+      if (s) { db.settings = Object.assign({}, DEFAULTS, s); haveSettings = true; settingsDirty = false; syncOptions(); render(); }
+      return;
+    }
+    if (!e.key.startsWith(LKEY)) return;
+    const id = e.key.slice(LKEY.length);
+    if (e.newValue == null) { delete db.lessons[id]; dirty.delete(id); }
+    else { const l = readJson(e.key); if (l && l.id === id && Array.isArray(l.segs)) { db.lessons[id] = l; dirty.delete(id); } }
+    refresh();
+  });
   $('backBtn').onclick = () => { location.hash = ''; };
   $('brand').onclick = e => { e.preventDefault(); location.hash = ''; };
   $('lessonList').addEventListener('click', e => {
@@ -1583,9 +1757,9 @@ function wire() {
     if (delLessonArmed !== id) { delLessonArmed = id; renderHome(); const nb = $('lessonList').querySelector('button[data-del="' + id + '"]'); if (nb) nb.textContent = '确认删除'; return; }
     delLessonArmed = null;
     dropLessonTakes(id);
-    delete db.lessons[id]; flushDb(); renderHome();
+    removeLesson(id); renderHome();
   });
-  $('importYes').onclick = () => { const l = pendingImport; pendingImport = null; if (!l) return; dropLessonTakes(l.id); db.lessons[l.id] = l; flushDb(); go('#p=' + l.id); };
+  $('importYes').onclick = () => { const l = pendingImport; pendingImport = null; if (!l) return; dropLessonTakes(l.id); putLesson(l); go('#p=' + l.id); };
   $('importNo').onclick = () => { pendingImport = null; renderHome(); };
 
   $('listenBtn').onclick = () => { if (state === 'listen' && !cmpMode) stopAll(); else listen(); };
@@ -1607,10 +1781,10 @@ function wire() {
   });
 
   document.querySelectorAll('input[name=rate]').forEach(r => r.addEventListener('change', () => {
-    db.settings.rate = Number(r.value); saveDb();
+    db.settings.rate = Number(r.value); saveSettings();
     try { if (ready) player.setPlaybackRate(db.settings.rate); } catch (e) {}
   }));
-  const opt = (id, key) => $(id).addEventListener('change', () => { db.settings[key] = $(id).checked; saveDb(); syncOptions(); revealed = false; render(); });
+  const opt = (id, key) => $(id).addEventListener('change', () => { db.settings[key] = $(id).checked; saveSettings(); syncOptions(); revealed = false; render(); });
   opt('optCompare', 'autoCompare'); opt('optRec', 'autoRec'); opt('optNext', 'autoNext'); opt('optHide', 'hideText');
 
   $('adjust').addEventListener('click', e => { const b = e.target.closest('button[data-nudge]'); if (b) nudge(b.dataset.nudge, Number(b.dataset.d)); });
